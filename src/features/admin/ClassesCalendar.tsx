@@ -4,11 +4,12 @@ import type { Locale } from '@/i18n/core/types';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Banner, Button, Card, Spinner } from '@/components';
-import type { AdminClass, ClassStatus } from '@/lib/types';
+import type { AdminClass } from '@/lib/types';
 import { formatSchoolTime } from './booking/bookingRules';
 import { ClassActions } from './booking/ClassActions';
 import { SyncBadge } from './booking/CalendarSync';
-import { STATUS_KEYS } from './ClassFilters';
+import { ClassStatusBadge } from './ClassStatusBadge';
+import { CLASS_STATUS_STYLE } from './classStatusStyle';
 import { useCalendarClasses, type ClassFilter } from './lessonsApi';
 import {
   calendarDays,
@@ -17,20 +18,6 @@ import {
 } from './calendarRules';
 
 const MONTH_CHIPS = 3;
-
-const STATUS_BORDER: Record<ClassStatus, string> = {
-  scheduled: 'border-l-navy',
-  completed: 'border-l-status-approved',
-  no_show: 'border-l-status-pending',
-  cancelled: 'border-l-status-rejected',
-};
-
-const STATUS_FILL: Record<ClassStatus, string> = {
-  scheduled: 'bg-navy-tint',
-  completed: 'bg-status-approved/10',
-  no_show: 'bg-status-pending/10',
-  cancelled: 'bg-red-tint',
-};
 
 function formatDate(
   day: string,
@@ -301,7 +288,10 @@ function MonthGrid({
                   {list.slice(0, MONTH_CHIPS).map((c) => (
                     <span
                       key={c.id}
-                      className="h-1.5 w-1.5 rounded-full bg-navy"
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full',
+                        CLASS_STATUS_STYLE[c.status].dot,
+                      )}
                     />
                   ))}
                   {list.length > MONTH_CHIPS && (
@@ -318,8 +308,8 @@ function MonthGrid({
                     data-private
                     className={cn(
                       'truncate rounded-sm border-l-2 px-1 text-xs text-ink',
-                      STATUS_BORDER[c.status],
-                      STATUS_FILL[c.status],
+                      CLASS_STATUS_STYLE[c.status].border,
+                      CLASS_STATUS_STYLE[c.status].fill,
                       c.status === 'cancelled' && 'line-through',
                     )}
                   >
@@ -375,7 +365,7 @@ function WeekDay({
               key={c.id}
               className={cn(
                 'flex flex-wrap items-start gap-x-4 gap-y-2 border-l-4 px-4 py-3 text-sm',
-                STATUS_BORDER[c.status],
+                CLASS_STATUS_STYLE[c.status].border,
               )}
             >
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -384,17 +374,15 @@ function WeekDay({
                   {formatSchoolTime(c.endsAt, locale)}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-ink">
-                    {lessonTypeName(c, locale, t.lessons.noLessonType)}
-                  </span>
                   <span
                     className={cn(
-                      'rounded-sm px-2 py-0.5 text-xs text-ink',
-                      STATUS_FILL[c.status],
+                      'font-medium text-ink',
+                      c.status === 'cancelled' && 'line-through',
                     )}
                   >
-                    {t.lessons[STATUS_KEYS[c.status]]}
+                    {lessonTypeName(c, locale, t.lessons.noLessonType)}
                   </span>
+                  <ClassStatusBadge status={c.status} />
                   <SyncBadge item={c} />
                 </div>
                 <span data-private className="text-slate">
