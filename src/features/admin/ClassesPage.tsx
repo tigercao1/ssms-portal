@@ -28,7 +28,8 @@ import {
   type ClassTab,
   type ClassView,
 } from './lessonRules';
-import { ClassFilters, STATUS_KEYS, type ClassFilterKey } from './ClassFilters';
+import { ClassFilters, type ClassFilterKey } from './ClassFilters';
+import { ClassStatusBadge } from './ClassStatusBadge';
 import { ClassesCalendar, ToggleGroup } from './ClassesCalendar';
 import {
   calendarAnchorFrom,
@@ -428,9 +429,7 @@ function ClassRow({
           <span data-private className="font-medium text-ink">
             {instructorName}
           </span>
-          <span className="rounded-sm bg-sunken px-2 py-0.5 text-xs text-slate">
-            {t.lessons[STATUS_KEYS[item.status]]}
-          </span>
+          <ClassStatusBadge status={item.status} />
           <SyncBadge item={item} />
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate">
