@@ -435,6 +435,7 @@ export interface MyCalendarStatus {
 export type EmploymentLetterState =
   | 'disabled'
   | 'not_eligible'
+  | 'onboarding_incomplete'
   | 'legal_name_missing'
   | 'ready';
 

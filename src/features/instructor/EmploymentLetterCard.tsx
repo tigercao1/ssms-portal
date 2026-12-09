@@ -21,6 +21,20 @@ export function EmploymentLetterCard() {
       {data.state === 'not_eligible' && (
         <Banner tone="info">{t.employmentLetter.notEligible}</Banner>
       )}
+      {data.state === 'onboarding_incomplete' && (
+        <>
+          <Banner tone="pending">{t.employmentLetter.onboardingIncomplete}</Banner>
+          <Link
+            to="/onboarding"
+            className={buttonClasses({
+              variant: 'secondary',
+              className: 'self-start',
+            })}
+          >
+            {t.employmentLetter.goToOnboarding}
+          </Link>
+        </>
+      )}
       {data.state === 'legal_name_missing' && (
         <>
           <Banner tone="pending">{t.employmentLetter.legalNameMissing}</Banner>

@@ -318,6 +318,9 @@ export const en: Messages = {
     addLegalName: 'Add legal name',
     notEligible:
       'Letters of engagement are available once your profile is approved and your account is active.',
+    onboardingIncomplete:
+      'Finish your onboarding (documents and certificates) to request this.',
+    goToOnboarding: 'Go to onboarding',
     certificationsListed: 'Verified certifications on your letter:',
     noCertifications:
       "No verified certification will appear on your letter. Programs like Arc'teryx PRO ask for Level 2 or higher.",
@@ -341,6 +344,9 @@ export const en: Messages = {
     addLegalName: 'Add legal name',
     notEligible:
       'Earnings statements are available once your profile is approved and your account is active.',
+    onboardingIncomplete:
+      'Finish your onboarding (documents and certificates) to request this.',
+    goToOnboarding: 'Go to onboarding',
   },
   admin: {
     dashboardTitle: 'Dashboard',

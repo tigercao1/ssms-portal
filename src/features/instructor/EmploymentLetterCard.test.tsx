@@ -209,6 +209,42 @@ describe('EmploymentLetterCard', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('sends the instructor to onboarding until it is complete', async () => {
+    letterStatus({
+      state: 'onboarding_incomplete',
+      legalName: null,
+      certifications: [],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(
+      await screen.findByText(
+        'Finish your onboarding (documents and certificates) to request this.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Go to onboarding' }),
+    ).toHaveAttribute('href', '/onboarding');
+    expect(
+      screen.queryByRole('button', { name: 'Download letter (PDF)' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('sends the instructor to onboarding in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    letterStatus({
+      state: 'onboarding_incomplete',
+      legalName: null,
+      certifications: [],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(
+      await screen.findByText('完成入职资料（文件和证书）后即可申请。'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '前往入职资料' }),
+    ).toHaveAttribute('href', '/onboarding');
+  });
+
   it('is translated into Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     letterStatus({

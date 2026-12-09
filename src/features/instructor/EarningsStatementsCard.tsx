@@ -60,6 +60,20 @@ export function EarningsStatementsCard() {
       {data.state === 'not_eligible' && (
         <Banner tone="info">{copy.notEligible}</Banner>
       )}
+      {data.state === 'onboarding_incomplete' && (
+        <>
+          <Banner tone="pending">{copy.onboardingIncomplete}</Banner>
+          <Link
+            to="/onboarding"
+            className={buttonClasses({
+              variant: 'secondary',
+              className: 'self-start',
+            })}
+          >
+            {copy.goToOnboarding}
+          </Link>
+        </>
+      )}
       {data.state === 'legal_name_missing' && (
         <>
           <Banner tone="pending">{copy.legalNameMissing}</Banner>

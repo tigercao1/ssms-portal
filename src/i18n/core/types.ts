@@ -293,6 +293,8 @@ export interface Messages {
     legalNameMissing: string;
     addLegalName: string;
     notEligible: string;
+    onboardingIncomplete: string;
+    goToOnboarding: string;
     certificationsListed: string;
     noCertifications: string;
     uploadCertificate: string;
@@ -311,6 +313,8 @@ export interface Messages {
     legalNameMissing: string;
     addLegalName: string;
     notEligible: string;
+    onboardingIncomplete: string;
+    goToOnboarding: string;
   };
   admin: {
     dashboardTitle: string;
