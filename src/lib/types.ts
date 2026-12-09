@@ -441,6 +441,7 @@ export type EmploymentLetterState =
 export interface EmploymentLetterStatus {
   state: EmploymentLetterState;
   legalName: string | null;
+  certifications: string[];
 }
 
 export interface EarningsStatementPeriod {

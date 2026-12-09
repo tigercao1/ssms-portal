@@ -293,6 +293,9 @@ export interface Messages {
     legalNameMissing: string;
     addLegalName: string;
     notEligible: string;
+    certificationsListed: string;
+    noCertifications: string;
+    uploadCertificate: string;
   };
   earningsStatements: {
     title: string;

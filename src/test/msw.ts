@@ -388,7 +388,11 @@ export const handlers = [
   ),
   http.get(`${API}/me/go-live`, () => HttpResponse.json(fakeGoLive)),
   http.get(`${API}/me/employment-letter`, () =>
-    HttpResponse.json({ state: 'disabled', legalName: null }),
+    HttpResponse.json({
+      state: 'disabled',
+      legalName: null,
+      certifications: [],
+    }),
   ),
   http.get(`${API}/me/earnings-statements`, () =>
     HttpResponse.json({ state: 'disabled', periods: [] }),

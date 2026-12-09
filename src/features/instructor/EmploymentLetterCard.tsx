@@ -43,6 +43,26 @@ export function EmploymentLetterCard() {
               data.legalName ?? '',
             )}
           </p>
+          {data.certifications.length > 0 ? (
+            <div className="text-sm text-ink">
+              <p>{t.employmentLetter.certificationsListed}</p>
+              <ul className="list-disc pl-5">
+                {data.certifications.map((certification) => (
+                  <li key={certification}>{certification}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-sm text-slate">
+              {t.employmentLetter.noCertifications}{' '}
+              <Link
+                to="/onboarding"
+                className="font-medium text-navy underline underline-offset-4 hover:text-red"
+              >
+                {t.employmentLetter.uploadCertificate}
+              </Link>
+            </p>
+          )}
           {download.isError && (
             <Banner tone="error">{t.employmentLetter.downloadFailed}</Banner>
           )}

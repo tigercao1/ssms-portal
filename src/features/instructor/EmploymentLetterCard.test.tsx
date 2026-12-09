@@ -37,7 +37,11 @@ describe('EmploymentLetterCard', () => {
     server.use(
       http.get(`${API}/me/employment-letter`, () => {
         asked = true;
-        return HttpResponse.json({ state: 'disabled', legalName: null });
+        return HttpResponse.json({
+          state: 'disabled',
+          legalName: null,
+          certifications: [],
+        });
       }),
     );
     renderWithProviders(<SettingsPage />);
@@ -61,7 +65,11 @@ describe('EmploymentLetterCard', () => {
   });
 
   it('downloads the letter when enabled', async () => {
-    letterStatus({ state: 'ready', legalName: 'Jane Elizabeth Snow' });
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Elizabeth Snow',
+      certifications: [],
+    });
     let downloads = 0;
     server.use(
       http.get(`${API}/me/employment-letter/letter.pdf`, () => {
@@ -98,7 +106,11 @@ describe('EmploymentLetterCard', () => {
   });
 
   it('shows an error when the letter cannot be generated', async () => {
-    letterStatus({ state: 'ready', legalName: 'Jane Snow' });
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+    });
     server.use(
       http.get(`${API}/me/employment-letter/letter.pdf`, () =>
         HttpResponse.json({ message: 'boom' }, { status: 500 }),
@@ -113,8 +125,59 @@ describe('EmploymentLetterCard', () => {
     );
   });
 
+  it('lists the verified certifications that will print on the letter', async () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [
+        'CASI Level 2 (snowboard instructor), valid until November 30, 2027',
+        'CSIA Level 1 (ski instructor), valid until November 30, 2027',
+      ],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(
+      await screen.findByText('Verified certifications on your letter:'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'CASI Level 2 (snowboard instructor), valid until November 30, 2027',
+      'CSIA Level 1 (ski instructor), valid until November 30, 2027',
+    ]);
+    expect(
+      screen.queryByRole('link', { name: 'Upload a certificate' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('points to the certificate upload when none will print', async () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(
+      await screen.findByText(
+        /No verified certification will appear on your letter\. Programs like Arc'teryx PRO ask for Level 2 or higher\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Upload a certificate' }),
+    ).toHaveAttribute('href', '/onboarding');
+    expect(
+      screen.queryByText('Verified certifications on your letter:'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download letter (PDF)' }),
+    ).toBeInTheDocument();
+  });
+
   it('asks for the legal name instead of offering a download', async () => {
-    letterStatus({ state: 'legal_name_missing', legalName: null });
+    letterStatus({
+      state: 'legal_name_missing',
+      legalName: null,
+      certifications: [],
+    });
     renderWithProviders(<SettingsPage />);
     expect(
       await screen.findByText(
@@ -130,7 +193,11 @@ describe('EmploymentLetterCard', () => {
   });
 
   it('explains when the instructor is not eligible yet', async () => {
-    letterStatus({ state: 'not_eligible', legalName: null });
+    letterStatus({
+      state: 'not_eligible',
+      legalName: null,
+      certifications: [],
+    });
     renderWithProviders(<SettingsPage />);
     expect(
       await screen.findByText(
@@ -144,11 +211,28 @@ describe('EmploymentLetterCard', () => {
 
   it('is translated into Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
-    letterStatus({ state: 'legal_name_missing', legalName: null });
+    letterStatus({
+      state: 'legal_name_missing',
+      legalName: null,
+      certifications: [],
+    });
     renderWithProviders(<SettingsPage />);
     expect(await screen.findByText('合作证明')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: '填写法定姓名' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the certification guidance in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(
+      await screen.findByRole('link', { name: '上传证书' }),
+    ).toHaveAttribute('href', '/onboarding');
   });
 });

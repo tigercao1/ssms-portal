@@ -299,6 +299,10 @@ export const zhCN: Messages = {
     legalNameMissing: '申请合作证明前，请先在个人资料中填写您的法定名和姓。',
     addLegalName: '填写法定姓名',
     notEligible: '个人资料获批且账户处于启用状态后，即可申请合作证明。',
+    certificationsListed: '证明上将列出的已核实证书：',
+    noCertifications:
+      "您的证明上不会列出已核实的证书。Arc'teryx PRO 等项目要求二级或以上资格。",
+    uploadCertificate: '上传证书',
   },
   earningsStatements: {
     title: '收入明细',

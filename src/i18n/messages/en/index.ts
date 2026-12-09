@@ -318,6 +318,10 @@ export const en: Messages = {
     addLegalName: 'Add legal name',
     notEligible:
       'Letters of engagement are available once your profile is approved and your account is active.',
+    certificationsListed: 'Verified certifications on your letter:',
+    noCertifications:
+      "No verified certification will appear on your letter. Programs like Arc'teryx PRO ask for Level 2 or higher.",
+    uploadCertificate: 'Upload a certificate',
   },
   earningsStatements: {
     title: 'Earnings statements',
