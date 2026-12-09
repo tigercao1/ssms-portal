@@ -294,6 +294,21 @@ export interface Messages {
     addLegalName: string;
     notEligible: string;
   };
+  earningsStatements: {
+    title: string;
+    body: string;
+    recentHint: string;
+    choose: string;
+    paidOn: string;
+    mostRecent: string;
+    download: string;
+    downloadFailed: string;
+    maxReached: string;
+    empty: string;
+    legalNameMissing: string;
+    addLegalName: string;
+    notEligible: string;
+  };
   admin: {
     dashboardTitle: string;
     needsReview: string;
@@ -1514,6 +1529,10 @@ export interface Messages {
     reopenBody: string;
     reopenConfirm: string;
     reopened: string;
+    paymentDate: string;
+    paymentDateHint: string;
+    editPaymentDate: string;
+    paymentDateSaved: string;
     downloadSheet: string;
     downloadDetail: string;
     downloadFailed: string;

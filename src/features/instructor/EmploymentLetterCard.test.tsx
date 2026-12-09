@@ -43,7 +43,7 @@ describe('EmploymentLetterCard', () => {
     renderWithProviders(<SettingsPage />);
     await settled();
     await waitFor(() => expect(asked).toBe(true));
-    expect(screen.queryByText('Employment letter')).not.toBeInTheDocument();
+    expect(screen.queryByText('Letter of engagement')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Download letter (PDF)' }),
     ).not.toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('EmploymentLetterCard', () => {
     );
     renderWithProviders(<SettingsPage />);
     await settled();
-    expect(screen.queryByText('Employment letter')).not.toBeInTheDocument();
+    expect(screen.queryByText('Letter of engagement')).not.toBeInTheDocument();
   });
 
   it('downloads the letter when enabled', async () => {
@@ -82,7 +82,7 @@ describe('EmploymentLetterCard', () => {
       });
 
     renderWithProviders(<SettingsPage />);
-    expect(await screen.findByText('Employment letter')).toBeInTheDocument();
+    expect(await screen.findByText('Letter of engagement')).toBeInTheDocument();
     expect(
       screen.getByText('Issued to Jane Elizabeth Snow'),
     ).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe('EmploymentLetterCard', () => {
     renderWithProviders(<SettingsPage />);
     expect(
       await screen.findByText(
-        'Add your legal first and last name to your profile before you request an employment letter.',
+        'Add your legal first and last name to your profile before you request a letter of engagement.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -134,7 +134,7 @@ describe('EmploymentLetterCard', () => {
     renderWithProviders(<SettingsPage />);
     expect(
       await screen.findByText(
-        'Employment letters are available once your profile is approved and your account is active.',
+        'Letters of engagement are available once your profile is approved and your account is active.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -146,7 +146,7 @@ describe('EmploymentLetterCard', () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     letterStatus({ state: 'legal_name_missing', legalName: null });
     renderWithProviders(<SettingsPage />);
-    expect(await screen.findByText('在职证明')).toBeInTheDocument();
+    expect(await screen.findByText('合作证明')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: '填写法定姓名' }),
     ).toBeInTheDocument();

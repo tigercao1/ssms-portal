@@ -3,19 +3,9 @@ import { Banner, Button, Card } from '@/components';
 import { buttonClasses } from '@/components/Button';
 import { useT } from '@/i18n/core/I18nProvider';
 import { useDownloadEmploymentLetter, useMyEmploymentLetter } from './api';
+import { saveBlob } from './saveBlob';
 
-export const EMPLOYMENT_LETTER_FILENAME = 'ssnow-employment-letter.pdf';
-
-function saveBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+export const EMPLOYMENT_LETTER_FILENAME = 'ssnow-letter-of-engagement.pdf';
 
 export function EmploymentLetterCard() {
   const t = useT();

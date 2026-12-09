@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 import { PayrollActions } from './PayrollActions';
 import { PayrollAdjustments } from './PayrollAdjustments';
 import { PayrollInstructorTable } from './PayrollInstructorTable';
+import { PayrollPaidOn } from './PayrollPaidOn';
 import { PayrollSettingsPanel } from './PayrollSettingsPanel';
 import { usePayrollPeriod, usePayrollPeriods } from './payrollApi';
 import {
@@ -243,6 +244,7 @@ function PeriodDetail({ detail }: { detail: PayrollPeriodDetail }) {
         )}
       </div>
 
+      {!open && <PayrollPaidOn period={period} />}
       <PayrollActions detail={detail} />
       <PayrollInstructorTable detail={detail} />
       <PayrollAdjustments detail={detail} />

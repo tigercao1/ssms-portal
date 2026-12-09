@@ -390,6 +390,9 @@ export const handlers = [
   http.get(`${API}/me/employment-letter`, () =>
     HttpResponse.json({ state: 'disabled', legalName: null }),
   ),
+  http.get(`${API}/me/earnings-statements`, () =>
+    HttpResponse.json({ state: 'disabled', periods: [] }),
+  ),
   http.get(`${API}/me/instructor/bio/ai-usage`, () =>
     HttpResponse.json({ limit: 5, used: 0, remaining: 5, resetsAt: null }),
   ),

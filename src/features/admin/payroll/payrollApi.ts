@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
+  FinalizePayrollInput,
   PayrollAdjustment,
   PayrollAdjustmentInput,
   PayrollPeriod,
@@ -84,11 +85,25 @@ export function useDeletePayrollAdjustment(periodId: string) {
 }
 
 export function useFinalizePayrollPeriod(periodId: string) {
-  return usePeriodMutation(periodId, (acceptZeroRate: boolean) =>
-    api<PayrollPeriodDetail>(`/admin/payroll/periods/${periodId}/finalize`, {
-      method: 'POST',
-      body: acceptZeroRate ? { acceptZeroRate: true } : {},
-    }),
+  return usePeriodMutation(
+    periodId,
+    ({ acceptZeroRate, paidOn }: FinalizePayrollInput) =>
+      api<PayrollPeriodDetail>(`/admin/payroll/periods/${periodId}/finalize`, {
+        method: 'POST',
+        body: {
+          ...(acceptZeroRate ? { acceptZeroRate: true } : {}),
+          ...(paidOn ? { paidOn } : {}),
+        },
+      }),
+  );
+}
+
+export function useUpdatePayrollPaidOn(periodId: string) {
+  return usePeriodMutation(periodId, (paidOn: string) =>
+    api<PayrollPeriod | PayrollPeriodDetail>(
+      `/admin/payroll/periods/${periodId}`,
+      { method: 'PATCH', body: { paidOn } },
+    ),
   );
 }
 

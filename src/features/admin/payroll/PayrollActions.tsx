@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Banner, Button, Card } from '@/components';
+import { Banner, Button, Card, Field, Input } from '@/components';
+import { todayIso } from '@/features/documents/api/validity';
 import { useT } from '@/i18n/core/I18nProvider';
 import {
   fetchPayrollCsv,
@@ -19,6 +20,7 @@ export function PayrollActions({ detail }: { detail: PayrollPeriodDetail }) {
   const reopen = useReopenPayrollPeriod(period.id);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [acceptZeroRate, setAcceptZeroRate] = useState(false);
+  const [paidOn, setPaidOn] = useState(todayIso);
   const [done, setDone] = useState<Done>(null);
   const [downloading, setDownloading] = useState<'sheet' | 'detail' | null>(
     null,
@@ -56,6 +58,7 @@ export function PayrollActions({ detail }: { detail: PayrollPeriodDetail }) {
     reopen.reset();
     setDone(null);
     setAcceptZeroRate(false);
+    setPaidOn(todayIso());
     setConfirming(kind);
   }
 
@@ -68,12 +71,16 @@ export function PayrollActions({ detail }: { detail: PayrollPeriodDetail }) {
         },
       });
     } else {
-      finalize.mutate(acceptZeroRate, {
-        onSuccess: () => {
-          setConfirming(null);
-          setDone('finalized');
+      const chosen = paidOn === todayIso() ? null : paidOn || null;
+      finalize.mutate(
+        { acceptZeroRate, paidOn: chosen },
+        {
+          onSuccess: () => {
+            setConfirming(null);
+            setDone('finalized');
+          },
         },
-      });
+      );
     }
   }
 
@@ -134,6 +141,23 @@ export function PayrollActions({ detail }: { detail: PayrollPeriodDetail }) {
               ? t.payroll.finalizeBody
               : t.payroll.reopenBody}
           </p>
+          {confirming === 'finalize' && (
+            <Field
+              label={t.payroll.paymentDate}
+              hint={t.payroll.paymentDateHint}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  type="date"
+                  className="sm:w-56"
+                  min={period.endsOn}
+                  value={paidOn}
+                  onChange={(e) => setPaidOn(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
           {confirming === 'finalize' && needsRate > 0 && (
             <>
               <p className="font-medium text-status-rejected">

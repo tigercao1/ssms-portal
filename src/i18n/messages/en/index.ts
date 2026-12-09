@@ -308,16 +308,35 @@ export const en: Messages = {
     signedInAs: 'Signed in as',
   },
   employmentLetter: {
-    title: 'Employment letter',
-    body: 'Download a letter from SSnow confirming that you work with us. It is dated today and uses your legal name.',
+    title: 'Letter of engagement',
+    body: 'Download a letter from Serendipity Snow confirming that you teach with us as an independent contractor. It is dated today and uses your legal name.',
     issuedTo: 'Issued to {name}',
     download: 'Download letter (PDF)',
     downloadFailed: 'We couldn’t create your letter. Please try again.',
     legalNameMissing:
-      'Add your legal first and last name to your profile before you request an employment letter.',
+      'Add your legal first and last name to your profile before you request a letter of engagement.',
     addLegalName: 'Add legal name',
     notEligible:
-      'Employment letters are available once your profile is approved and your account is active.',
+      'Letters of engagement are available once your profile is approved and your account is active.',
+  },
+  earningsStatements: {
+    title: 'Earnings statements',
+    body: 'Download a statement of earnings for the pay periods you choose. Each period starts on a new page.',
+    recentHint:
+      "Programs like Arc'teryx PRO accept statements paid within the last month.",
+    choose: 'Pay periods',
+    paidOn: 'Paid {date}',
+    mostRecent: 'Most recent',
+    download: 'Download PDF',
+    downloadFailed: 'We couldn’t create your statement. Please try again.',
+    maxReached: 'You can download up to {n} periods at once.',
+    empty:
+      'Statements appear here once a pay period with your lessons is paid.',
+    legalNameMissing:
+      'Add your legal first and last name to your profile before you request an earnings statement.',
+    addLegalName: 'Add legal name',
+    notEligible:
+      'Earnings statements are available once your profile is approved and your account is active.',
   },
   admin: {
     dashboardTitle: 'Dashboard',
@@ -1668,6 +1687,11 @@ export const en: Messages = {
       'The frozen amounts are discarded and the period is recalculated live. Adjustments are kept.',
     reopenConfirm: 'Reopen',
     reopened: 'Period reopened.',
+    paymentDate: 'Payment date',
+    paymentDateHint:
+      'The date instructors were paid. It is printed on their earnings statements.',
+    editPaymentDate: 'Edit payment date',
+    paymentDateSaved: 'Payment date saved.',
     downloadSheet: 'Payroll sheet',
     downloadDetail: 'Detailed lines',
     downloadFailed: 'Could not download the file: {message}',
@@ -1876,12 +1900,15 @@ export const en: Messages = {
     done: 'Done',
     listSeparator: ', ',
     errInstructorNotFound: 'This instructor no longer exists.',
-    errInstructorNotBookable: 'Only active, approved instructors can take new lessons.',
+    errInstructorNotBookable:
+      'Only active, approved instructors can take new lessons.',
     errLessonTypeNotFound: 'This lesson type no longer exists.',
     errLocationNotFound: 'This location no longer exists.',
-    errReferenceNotFound: 'Something on this booking no longer exists. Check it and try again.',
+    errReferenceNotFound:
+      'Something on this booking no longer exists. Check it and try again.',
     errBookingFailed: 'This booking could not be saved.',
-    errInternalError: 'The booking could not be saved because of a server error. Try again.',
+    errInternalError:
+      'The booking could not be saved because of a server error. Try again.',
     errStartNotAligned: 'Lessons must start on a 5-minute mark, like 10:05.',
   },
   myLessons: {

@@ -443,6 +443,22 @@ export interface EmploymentLetterStatus {
   legalName: string | null;
 }
 
+export interface EarningsStatementPeriod {
+  id: string;
+  startsOn: string;
+  endsOn: string;
+  paidOn: string;
+  gross: number;
+  currency: string;
+}
+
+export interface EarningsStatements {
+  state: EmploymentLetterState;
+  periods: EarningsStatementPeriod[];
+}
+
+export const MAX_STATEMENT_PERIODS = 26;
+
 export type GoLiveProfileField =
   | 'displayNameEn'
   | 'bio'
