@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { SettingsPage } from './SettingsPage';
+import { ProfileViewPage } from './ProfileViewPage';
+import { EarningsStatementsCard } from './EarningsStatementsCard';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/msw';
 import type { EarningsStatementPeriod, EarningsStatements } from '@/lib/types';
@@ -87,7 +89,7 @@ describe('EarningsStatementsCard', () => {
         return HttpResponse.json({ state: 'disabled', periods: [] });
       }),
     );
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     await waitFor(() => expect(asked).toBe(true));
     expect(screen.queryByText('Earnings statements')).not.toBeInTheDocument();
   });
@@ -97,7 +99,7 @@ describe('EarningsStatementsCard', () => {
     const requested = servePdf();
     const names = captureDownloads();
     const user = userEvent.setup();
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
 
     expect(await screen.findByText('Earnings statements')).toBeInTheDocument();
     expect(
@@ -128,7 +130,7 @@ describe('EarningsStatementsCard', () => {
     const requested = servePdf();
     const names = captureDownloads();
     const user = userEvent.setup();
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
 
     const fieldset = await screen.findByRole('group', { name: 'Pay periods' });
     const boxes = within(fieldset).getAllByRole('checkbox');
@@ -154,7 +156,7 @@ describe('EarningsStatementsCard', () => {
     }));
     statements({ state: 'ready', periods: many });
     const user = userEvent.setup();
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     const boxes = await screen.findAllByRole('checkbox');
     for (const box of boxes.slice(0, 26)) await user.click(box);
     expect(boxes[26]).toBeDisabled();
@@ -171,7 +173,7 @@ describe('EarningsStatementsCard', () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     await user.click(
       await screen.findByRole('button', { name: 'Most recent' }),
     );
@@ -183,7 +185,7 @@ describe('EarningsStatementsCard', () => {
 
   it('says so when nothing has been paid yet', async () => {
     statements({ state: 'ready', periods: [] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(
       await screen.findByText(
         'Statements appear here once a pay period with your lessons is paid.',
@@ -196,7 +198,7 @@ describe('EarningsStatementsCard', () => {
 
   it('asks for the legal name instead of listing periods', async () => {
     statements({ state: 'legal_name_missing', periods: [] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(
       await screen.findByText(
         'Add your legal first and last name to your profile before you request an earnings statement.',
@@ -210,7 +212,7 @@ describe('EarningsStatementsCard', () => {
 
   it('explains when the instructor is not eligible yet', async () => {
     statements({ state: 'not_eligible', periods: [] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(
       await screen.findByText(
         'Earnings statements are available once your profile is approved and your account is active.',
@@ -223,7 +225,7 @@ describe('EarningsStatementsCard', () => {
 
   it('sends the instructor to onboarding until it is complete', async () => {
     statements({ state: 'onboarding_incomplete', periods: [newest] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(
       await screen.findByText(
         'Finish your onboarding (documents and certificates) to request this.',
@@ -241,7 +243,7 @@ describe('EarningsStatementsCard', () => {
   it('sends the instructor to onboarding in Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     statements({ state: 'onboarding_incomplete', periods: [] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(
       await screen.findByText('完成入职资料（文件和证书）后即可申请。'),
     ).toBeInTheDocument();
@@ -253,10 +255,41 @@ describe('EarningsStatementsCard', () => {
   it('is translated into Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     statements({ state: 'ready', periods: [newest] });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EarningsStatementsCard />);
     expect(await screen.findByText('收入明细')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: '最近一期' }),
     ).toBeInTheDocument();
+  });
+
+  it('appears on the profile page below the letter', async () => {
+    statements({ state: 'ready', periods: [newest] });
+    server.use(
+      http.get(`${API}/me/employment-letter`, () =>
+        HttpResponse.json({
+          state: 'ready',
+          legalName: 'Jane Snow',
+          certifications: [],
+        }),
+      ),
+    );
+    renderWithProviders(<ProfileViewPage />);
+    const heading = await screen.findByRole('heading', {
+      name: 'Earnings statements',
+    });
+    const letter = await screen.findByRole('heading', {
+      name: 'Letter of engagement',
+    });
+    expect(
+      letter.compareDocumentPosition(heading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('is no longer on the settings page', () => {
+    statements({ state: 'ready', periods: [newest] });
+    renderWithProviders(<SettingsPage />);
+    expect(screen.getByText('jane@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('Earnings statements')).not.toBeInTheDocument();
   });
 });

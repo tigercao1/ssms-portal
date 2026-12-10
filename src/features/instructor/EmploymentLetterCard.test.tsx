@@ -3,7 +3,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { SettingsPage } from './SettingsPage';
-import { EMPLOYMENT_LETTER_FILENAME } from './EmploymentLetterCard';
+import { ProfileViewPage } from './ProfileViewPage';
+import {
+  EMPLOYMENT_LETTER_FILENAME,
+  EmploymentLetterCard,
+} from './EmploymentLetterCard';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/msw';
 import type { EmploymentLetterStatus } from '@/lib/types';
@@ -18,12 +22,6 @@ vi.mock('@/auth/SessionProvider', async (importOriginal) => ({
 function letterStatus(status: EmploymentLetterStatus) {
   server.use(
     http.get(`${API}/me/employment-letter`, () => HttpResponse.json(status)),
-  );
-}
-
-async function settled() {
-  await waitFor(() =>
-    expect(screen.getByText('jane@example.com')).toBeInTheDocument(),
   );
 }
 
@@ -44,8 +42,7 @@ describe('EmploymentLetterCard', () => {
         });
       }),
     );
-    renderWithProviders(<SettingsPage />);
-    await settled();
+    renderWithProviders(<EmploymentLetterCard />);
     await waitFor(() => expect(asked).toBe(true));
     expect(screen.queryByText('Letter of engagement')).not.toBeInTheDocument();
     expect(
@@ -54,13 +51,15 @@ describe('EmploymentLetterCard', () => {
   });
 
   it('is hidden when the status cannot be loaded', async () => {
+    let asked = false;
     server.use(
-      http.get(`${API}/me/employment-letter`, () =>
-        HttpResponse.json({ message: 'Not found' }, { status: 404 }),
-      ),
+      http.get(`${API}/me/employment-letter`, () => {
+        asked = true;
+        return HttpResponse.json({ message: 'Not found' }, { status: 404 });
+      }),
     );
-    renderWithProviders(<SettingsPage />);
-    await settled();
+    renderWithProviders(<EmploymentLetterCard />);
+    await waitFor(() => expect(asked).toBe(true));
     expect(screen.queryByText('Letter of engagement')).not.toBeInTheDocument();
   });
 
@@ -89,7 +88,7 @@ describe('EmploymentLetterCard', () => {
         expect(this.href).toBe('blob:letter');
       });
 
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(await screen.findByText('Letter of engagement')).toBeInTheDocument();
     expect(
       screen.getByText('Issued to Jane Elizabeth Snow'),
@@ -116,7 +115,7 @@ describe('EmploymentLetterCard', () => {
         HttpResponse.json({ message: 'boom' }, { status: 500 }),
       ),
     );
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Download letter (PDF)' }),
     );
@@ -134,7 +133,7 @@ describe('EmploymentLetterCard', () => {
         'CSIA Level 1 (ski instructor), valid until November 30, 2027',
       ],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText('Verified certifications on your letter:'),
     ).toBeInTheDocument();
@@ -155,7 +154,7 @@ describe('EmploymentLetterCard', () => {
       legalName: 'Jane Snow',
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText(
         /No verified certification will appear on your letter\. Programs like Arc'teryx PRO ask for Level 2 or higher\./,
@@ -178,7 +177,7 @@ describe('EmploymentLetterCard', () => {
       legalName: null,
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText(
         'Add your legal first and last name to your profile before you request a letter of engagement.',
@@ -198,7 +197,7 @@ describe('EmploymentLetterCard', () => {
       legalName: null,
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText(
         'Letters of engagement are available once your profile is approved and your account is active.',
@@ -215,7 +214,7 @@ describe('EmploymentLetterCard', () => {
       legalName: null,
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText(
         'Finish your onboarding (documents and certificates) to request this.',
@@ -236,7 +235,7 @@ describe('EmploymentLetterCard', () => {
       legalName: null,
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByText('完成入职资料（文件和证书）后即可申请。'),
     ).toBeInTheDocument();
@@ -252,7 +251,7 @@ describe('EmploymentLetterCard', () => {
       legalName: null,
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(await screen.findByText('合作证明')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: '填写法定姓名' }),
@@ -266,9 +265,32 @@ describe('EmploymentLetterCard', () => {
       legalName: 'Jane Snow',
       certifications: [],
     });
-    renderWithProviders(<SettingsPage />);
+    renderWithProviders(<EmploymentLetterCard />);
     expect(
       await screen.findByRole('link', { name: '上传证书' }),
     ).toHaveAttribute('href', '/onboarding');
+  });
+
+  it('appears on the profile page', async () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+    });
+    renderWithProviders(<ProfileViewPage />);
+    expect(
+      await screen.findByRole('heading', { name: 'Letter of engagement' }),
+    ).toBeInTheDocument();
+  });
+
+  it('is no longer on the settings page', () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(screen.getByText('jane@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('Letter of engagement')).not.toBeInTheDocument();
   });
 });

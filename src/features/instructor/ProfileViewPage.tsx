@@ -6,6 +6,8 @@ import { GoLiveBanner, LivePill } from './goLive';
 import { ProfileSummary } from './ProfileSummary';
 import { PreferredLanguageCard } from './PreferredLanguageCard';
 import { CalendarStatusCard } from './CalendarStatusCard';
+import { EmploymentLetterCard } from './EmploymentLetterCard';
+import { EarningsStatementsCard } from './EarningsStatementsCard';
 import { OnboardingCard } from '@/features/documents/onboarding/OnboardingCard';
 import type { InstructorProfile } from '@/lib/types';
 
@@ -65,6 +67,8 @@ export function ProfileViewPage() {
         ? readiness && <GoLiveBanner readiness={readiness} />
         : statusBanner(profile, t)}
       <OnboardingCard readiness={readiness} />
+      <EmploymentLetterCard />
+      <EarningsStatementsCard />
       <PreferredLanguageCard profile={profile} />
       <CalendarStatusCard enabled={profile.approvalStatus === 'approved'} />
       <ProfileSummary
