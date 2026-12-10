@@ -435,13 +435,31 @@ export interface MyCalendarStatus {
 export type EmploymentLetterState =
   | 'disabled'
   | 'not_eligible'
+  | 'onboarding_incomplete'
   | 'legal_name_missing'
   | 'ready';
 
 export interface EmploymentLetterStatus {
   state: EmploymentLetterState;
   legalName: string | null;
+  certifications: string[];
 }
+
+export interface EarningsStatementPeriod {
+  id: string;
+  startsOn: string;
+  endsOn: string;
+  paidOn: string;
+  gross: number;
+  currency: string;
+}
+
+export interface EarningsStatements {
+  state: EmploymentLetterState;
+  periods: EarningsStatementPeriod[];
+}
+
+export const MAX_STATEMENT_PERIODS = 26;
 
 export type GoLiveProfileField =
   | 'displayNameEn'

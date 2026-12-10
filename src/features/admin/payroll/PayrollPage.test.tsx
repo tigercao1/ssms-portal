@@ -31,6 +31,7 @@ function period(
     status: 'open',
     finalizedAt: null,
     finalizedBy: null,
+    paidOn: null,
     isCurrent: false,
     ...overrides,
   };
@@ -142,6 +143,7 @@ interface Calls {
   around: (string | null)[];
   finalize: unknown[];
   reopen: number;
+  paidOn: unknown[];
   adjustments: unknown[];
   deleted: string[];
   settings: unknown[];
@@ -155,6 +157,7 @@ function serve({
     around: [],
     finalize: [],
     reopen: 0,
+    paidOn: [],
     adjustments: [],
     deleted: [],
     settings: [],
@@ -187,7 +190,7 @@ function serve({
     http.post(
       `${API}/admin/payroll/periods/:id/finalize`,
       async ({ params, request }) => {
-        const body = await request.json();
+        const body = (await request.json()) as { paidOn?: string };
         calls.finalize.push(body);
         const current = state.get(params.id as string) as PayrollPeriodDetail;
         const next = {
@@ -196,6 +199,7 @@ function serve({
             ...current.period,
             status: 'finalized' as const,
             finalizedAt: '2026-01-12T15:00:00Z',
+            paidOn: body.paidOn ?? '2026-01-12',
           },
         };
         state.set(current.period.id, next);
@@ -211,11 +215,26 @@ function serve({
           ...current.period,
           status: 'open' as const,
           finalizedAt: null,
+          paidOn: null,
         },
       };
       state.set(current.period.id, next);
       return HttpResponse.json(next);
     }),
+    http.patch(
+      `${API}/admin/payroll/periods/:id`,
+      async ({ params, request }) => {
+        const body = (await request.json()) as { paidOn: string };
+        calls.paidOn.push(body);
+        const current = state.get(params.id as string) as PayrollPeriodDetail;
+        const next = {
+          ...current,
+          period: { ...current.period, paidOn: body.paidOn },
+        };
+        state.set(current.period.id, next);
+        return HttpResponse.json(next.period);
+      },
+    ),
     http.post(
       `${API}/admin/payroll/periods/:id/adjustments`,
       async ({ params, request }) => {
@@ -294,9 +313,9 @@ describe('PayrollPage', () => {
     expect(rows[1]).toHaveTextContent('No-show');
     expect(rows[1]).toHaveTextContent('$37.33/h');
     expect(rows[1]).toHaveTextContent('$56.00');
-    expect(
-      (rows[1] as HTMLTableRowElement).cells[0],
-    ).not.toHaveTextContent('$');
+    expect((rows[1] as HTMLTableRowElement).cells[0]).not.toHaveTextContent(
+      '$',
+    );
     expect(rows[3]).toHaveTextContent('$400.00/day');
     expect(rows[2]).toHaveTextContent('No lesson type');
     expect(rows[2]).toHaveTextContent('Scheduled');
@@ -363,6 +382,9 @@ describe('PayrollPage', () => {
     expect(await screen.findByText('Period finalized.')).toBeInTheDocument();
     expect(calls.finalize).toEqual([{ acceptZeroRate: true }]);
     expect(screen.getByTestId('payroll-status')).toHaveTextContent('Finalized');
+    expect(screen.getByTestId('payroll-paid-on')).toHaveTextContent(
+      'Jan 12, 2026',
+    );
     expect(
       screen.getByText('Reopen the period to change adjustments.'),
     ).toBeInTheDocument();
@@ -379,6 +401,91 @@ describe('PayrollPage', () => {
     expect(await screen.findByText('Period reopened.')).toBeInTheDocument();
     expect(calls.reopen).toBe(1);
     expect(screen.getByTestId('payroll-status')).toHaveTextContent('Open');
+  });
+
+  it('finalizes with a chosen payment date and lets an admin edit it', async () => {
+    const calls = serve();
+    const user = userEvent.setup();
+    renderWithProviders(<PayrollPage />);
+    await screen.findByTestId('payroll-total');
+
+    await user.click(screen.getByRole('button', { name: 'Finalize period' }));
+    const dialog = screen.getByRole('alertdialog');
+    const date = within(dialog).getByLabelText('Payment date');
+    expect(date).toHaveValue(
+      new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }),
+    );
+    expect(date).toHaveAttribute('min', '2026-01-11');
+    await user.clear(date);
+    await user.type(date, '2026-01-14');
+    await user.click(
+      within(dialog).getByLabelText('Finalize with these lessons at 0'),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Finalize' }));
+
+    expect(await screen.findByText('Period finalized.')).toBeInTheDocument();
+    expect(calls.finalize).toEqual([
+      { acceptZeroRate: true, paidOn: '2026-01-14' },
+    ]);
+    expect(screen.getByTestId('payroll-paid-on')).toHaveTextContent(
+      'Jan 14, 2026',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit payment date' }));
+    const edit = screen.getByLabelText('Payment date');
+    expect(edit).toHaveValue('2026-01-14');
+    await user.clear(edit);
+    await user.type(edit, '2026-01-16');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Payment date saved.')).toBeInTheDocument();
+    expect(calls.paidOn).toEqual([{ paidOn: '2026-01-16' }]);
+    expect(screen.getByTestId('payroll-paid-on')).toHaveTextContent(
+      'Jan 16, 2026',
+    );
+  });
+
+  it('shows the API message when a payment date is refused', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/admin/payroll/periods`, () =>
+        HttpResponse.json(
+          periods.map((p) =>
+            p.isCurrent
+              ? { ...p, status: 'finalized', paidOn: '2026-01-12' }
+              : p,
+          ),
+        ),
+      ),
+      http.get(`${API}/admin/payroll/periods/:id`, ({ params }) => {
+        const p = periods.find((x) => x.id === params.id) as PayrollPeriod;
+        return HttpResponse.json(
+          detailFor({ ...p, status: 'finalized', paidOn: '2026-01-12' }),
+        );
+      }),
+      http.patch(`${API}/admin/payroll/periods/:id`, () =>
+        HttpResponse.json(
+          { message: 'paidOn cannot be before the period ends' },
+          { status: 400 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<PayrollPage />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit payment date' }),
+    );
+    const edit = screen.getByLabelText('Payment date');
+    await user.clear(edit);
+    await user.type(edit, '2026-01-01');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('paidOn cannot be before the period ends'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('payroll-paid-on')).toHaveTextContent(
+      'Jan 12, 2026',
+    );
   });
 
   it('shows the API message when finalize is refused and can be cancelled', async () => {
@@ -729,9 +836,7 @@ describe('PayrollPage late lines', () => {
       (row) => (row as HTMLTableRowElement).cells[0] as HTMLElement,
     );
 
-    const amounts = dateCells.map((cell) =>
-      within(cell).getByText(/\$\d/),
-    );
+    const amounts = dateCells.map((cell) => within(cell).getByText(/\$\d/));
     expect(amounts.map((amount) => amount.textContent)).toEqual([
       '$56.00',
       '-$56.00',

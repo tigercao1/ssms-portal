@@ -20,6 +20,7 @@ export interface PayrollPeriod {
   status: PayrollPeriodStatus;
   finalizedAt: string | null;
   finalizedBy: string | null;
+  paidOn: string | null;
   isCurrent: boolean;
 }
 
@@ -82,6 +83,11 @@ export interface PayrollPeriodDetail {
   adjustments: PayrollAdjustment[];
   totals: PayrollCurrencyTotal[];
   needsRateCount: number;
+}
+
+export interface FinalizePayrollInput {
+  acceptZeroRate: boolean;
+  paidOn: string | null;
 }
 
 export interface PayrollAdjustmentInput {

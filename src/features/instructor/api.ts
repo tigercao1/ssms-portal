@@ -6,6 +6,7 @@ import type {
   BioAiUsage,
   BioDraft,
   BioDraftMode,
+  EarningsStatements,
   EmploymentLetterStatus,
   ExtraPhotoSlot,
   GoLiveReadiness,
@@ -49,6 +50,23 @@ export function useDownloadEmploymentLetter() {
   return useMutation({
     mutationFn: () =>
       api<Blob>('/me/employment-letter/letter.pdf', { responseType: 'blob' }),
+  });
+}
+
+export function useMyEarningsStatements() {
+  return useQuery({
+    queryKey: ['me', 'earnings-statements'] as const,
+    queryFn: () => api<EarningsStatements>('/me/earnings-statements'),
+  });
+}
+
+export function useDownloadEarningsStatements() {
+  return useMutation({
+    mutationFn: (periodIds: string[]) =>
+      api<Blob>(
+        `/me/earnings-statements/statement.pdf?periods=${periodIds.map(encodeURIComponent).join(',')}`,
+        { responseType: 'blob' },
+      ),
   });
 }
 

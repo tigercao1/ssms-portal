@@ -3,19 +3,9 @@ import { Banner, Button, Card } from '@/components';
 import { buttonClasses } from '@/components/Button';
 import { useT } from '@/i18n/core/I18nProvider';
 import { useDownloadEmploymentLetter, useMyEmploymentLetter } from './api';
+import { saveBlob } from './saveBlob';
 
-export const EMPLOYMENT_LETTER_FILENAME = 'ssnow-employment-letter.pdf';
-
-function saveBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+export const EMPLOYMENT_LETTER_FILENAME = 'ssnow-letter-of-engagement.pdf';
 
 export function EmploymentLetterCard() {
   const t = useT();
@@ -30,6 +20,20 @@ export function EmploymentLetterCard() {
       <p className="text-sm text-slate">{t.employmentLetter.body}</p>
       {data.state === 'not_eligible' && (
         <Banner tone="info">{t.employmentLetter.notEligible}</Banner>
+      )}
+      {data.state === 'onboarding_incomplete' && (
+        <>
+          <Banner tone="pending">{t.employmentLetter.onboardingIncomplete}</Banner>
+          <Link
+            to="/onboarding"
+            className={buttonClasses({
+              variant: 'secondary',
+              className: 'self-start',
+            })}
+          >
+            {t.employmentLetter.goToOnboarding}
+          </Link>
+        </>
       )}
       {data.state === 'legal_name_missing' && (
         <>
@@ -53,6 +57,26 @@ export function EmploymentLetterCard() {
               data.legalName ?? '',
             )}
           </p>
+          {data.certifications.length > 0 ? (
+            <div className="text-sm text-ink">
+              <p>{t.employmentLetter.certificationsListed}</p>
+              <ul className="list-disc pl-5">
+                {data.certifications.map((certification) => (
+                  <li key={certification}>{certification}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-sm text-slate">
+              {t.employmentLetter.noCertifications}{' '}
+              <Link
+                to="/onboarding"
+                className="font-medium text-navy underline underline-offset-4 hover:text-red"
+              >
+                {t.employmentLetter.uploadCertificate}
+              </Link>
+            </p>
+          )}
           {download.isError && (
             <Banner tone="error">{t.employmentLetter.downloadFailed}</Banner>
           )}
