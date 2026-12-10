@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -86,7 +86,14 @@ function openMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ClassActions', () => {
-  afterEach(() => hideBookingWarnings());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    hideBookingWarnings();
+  });
 
   it('marks a lesson completed or no-show', async () => {
     const calls = serve();
