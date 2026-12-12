@@ -392,6 +392,9 @@ export const handlers = [
       state: 'disabled',
       legalName: null,
       certifications: [],
+      lettersPerSeason: 2,
+      lettersRemaining: 2,
+      issuedToday: false,
     }),
   ),
   http.get(`${API}/me/earnings-statements`, () =>

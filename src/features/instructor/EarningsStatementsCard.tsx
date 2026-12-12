@@ -119,6 +119,14 @@ export function EarningsStatementsCard() {
                         formatDay(period.paidOn, locale),
                       )}
                     </span>
+                    {period.issuedOn && (
+                      <span className="text-slate">
+                        {copy.issuedOn.replace(
+                          '{date}',
+                          formatDay(period.issuedOn, locale),
+                        )}
+                      </span>
+                    )}
                   </span>
                   <span className="font-medium text-ink">
                     {formatMoney(period.gross, period.currency, locale)}

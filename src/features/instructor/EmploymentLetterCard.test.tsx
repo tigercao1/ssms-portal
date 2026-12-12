@@ -19,9 +19,22 @@ vi.mock('@/auth/SessionProvider', async (importOriginal) => ({
   useSession: () => ({ user: { email: 'jane@example.com' } }),
 }));
 
-function letterStatus(status: EmploymentLetterStatus) {
+function letterStatus(
+  status: Pick<
+    EmploymentLetterStatus,
+    'state' | 'legalName' | 'certifications'
+  > &
+    Partial<EmploymentLetterStatus>,
+) {
   server.use(
-    http.get(`${API}/me/employment-letter`, () => HttpResponse.json(status)),
+    http.get(`${API}/me/employment-letter`, () =>
+      HttpResponse.json({
+        lettersPerSeason: 2,
+        lettersRemaining: 2,
+        issuedToday: false,
+        ...status,
+      }),
+    ),
   );
 }
 
@@ -171,6 +184,150 @@ describe('EmploymentLetterCard', () => {
     ).toBeInTheDocument();
   });
 
+  it('says how many letters are left this season', async () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+      lettersPerSeason: 3,
+      lettersRemaining: 1,
+    });
+    renderWithProviders(<EmploymentLetterCard />);
+    expect(
+      await screen.findByText('1 of 3 letters left this season'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Downloading again today/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says a second download today is free', async () => {
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+      lettersRemaining: 1,
+      issuedToday: true,
+    });
+    renderWithProviders(<EmploymentLetterCard />);
+    expect(
+      await screen.findByText(
+        '1 of 2 letters left this season Downloading again today does not use another letter.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says how many letters are left in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    letterStatus({
+      state: 'ready',
+      legalName: 'Jane Snow',
+      certifications: [],
+      lettersRemaining: 1,
+      issuedToday: true,
+    });
+    renderWithProviders(<EmploymentLetterCard />);
+    expect(
+      await screen.findByText(
+        '本季还可出具 1 份证明（共 2 份） 今天再次下载不会占用新的份数。',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no download once both letters are used', async () => {
+    letterStatus({
+      state: 'limit_reached',
+      legalName: 'Jane Snow',
+      certifications: [],
+      lettersRemaining: 0,
+    });
+    renderWithProviders(<EmploymentLetterCard />);
+    expect(
+      await screen.findByText('You have used both letters for this season.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Download letter (PDF)' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says so in Chinese once both letters are used', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    letterStatus({
+      state: 'limit_reached',
+      legalName: 'Jane Snow',
+      certifications: [],
+      lettersRemaining: 0,
+    });
+    renderWithProviders(<EmploymentLetterCard />);
+    expect(
+      await screen.findByText('本季的两份证明均已使用。'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the limit message and refreshes the status when the download is refused', async () => {
+    let statusRequests = 0;
+    server.use(
+      http.get(`${API}/me/employment-letter`, () => {
+        statusRequests += 1;
+        return HttpResponse.json({
+          state: 'ready',
+          legalName: 'Jane Snow',
+          certifications: [],
+          lettersPerSeason: 2,
+          lettersRemaining: 1,
+          issuedToday: false,
+        });
+      }),
+      http.get(`${API}/me/employment-letter/letter.pdf`, () =>
+        HttpResponse.json(
+          { message: 'You have used both letters for this season' },
+          { status: 429 },
+        ),
+      ),
+    );
+    renderWithProviders(<EmploymentLetterCard />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Download letter (PDF)' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You have used both letters for this season',
+    );
+    await waitFor(() => expect(statusRequests).toBe(2));
+  });
+
+  it('switches to the limit state when the refreshed status says so', async () => {
+    let limitReached = false;
+    server.use(
+      http.get(`${API}/me/employment-letter`, () =>
+        HttpResponse.json({
+          state: limitReached ? 'limit_reached' : 'ready',
+          legalName: 'Jane Snow',
+          certifications: [],
+          lettersPerSeason: 2,
+          lettersRemaining: limitReached ? 0 : 1,
+          issuedToday: false,
+        }),
+      ),
+      http.get(`${API}/me/employment-letter/letter.pdf`, () => {
+        limitReached = true;
+        return HttpResponse.json(
+          { message: 'You have used both letters for this season' },
+          { status: 429 },
+        );
+      }),
+    );
+    renderWithProviders(<EmploymentLetterCard />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Download letter (PDF)' }),
+    );
+    expect(
+      await screen.findByText('You have used both letters for this season.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Download letter (PDF)' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('asks for the legal name instead of offering a download', async () => {
     letterStatus({
       state: 'legal_name_missing',
@@ -239,9 +396,10 @@ describe('EmploymentLetterCard', () => {
     expect(
       await screen.findByText('完成入职资料（文件和证书）后即可申请。'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: '前往入职资料' }),
-    ).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByRole('link', { name: '前往入职资料' })).toHaveAttribute(
+      'href',
+      '/onboarding',
+    );
   });
 
   it('is translated into Chinese', async () => {

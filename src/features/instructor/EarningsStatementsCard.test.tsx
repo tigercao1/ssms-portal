@@ -23,6 +23,7 @@ const newest: EarningsStatementPeriod = {
   paidOn: '2026-12-08',
   gross: 1234.5,
   currency: 'CAD',
+  issuedOn: null,
 };
 const middle: EarningsStatementPeriod = {
   id: 'p2',
@@ -31,6 +32,7 @@ const middle: EarningsStatementPeriod = {
   paidOn: '2026-11-24',
   gross: 300,
   currency: 'CAD',
+  issuedOn: null,
 };
 const oldest: EarningsStatementPeriod = {
   id: 'p1',
@@ -39,6 +41,7 @@ const oldest: EarningsStatementPeriod = {
   paidOn: '2026-11-10',
   gross: 56,
   currency: 'CAD',
+  issuedOn: null,
 };
 
 function statements(body: EarningsStatements) {
@@ -112,6 +115,7 @@ describe('EarningsStatementsCard', () => {
     });
     expect(row.closest('label')).toHaveTextContent('Paid Dec 8, 2026');
     expect(row.closest('label')).toHaveTextContent('$1,234.50');
+    expect(row.closest('label')).not.toHaveTextContent('Issued');
     expect(download()).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Most recent' }));
@@ -123,6 +127,51 @@ describe('EarningsStatementsCard', () => {
       expect(names).toEqual(['earnings-statement-2026-11-23_2026-12-06.pdf']),
     );
     expect(requested).toEqual(['p3']);
+  });
+
+  it('shows the issue date of a period already issued', async () => {
+    statements({
+      state: 'ready',
+      periods: [{ ...newest, issuedOn: '2026-12-10' }, middle],
+    });
+    renderWithProviders(<EarningsStatementsCard />);
+    const issued = await screen.findByRole('checkbox', {
+      name: /Nov 23 – Dec 6, 2026/,
+    });
+    expect(issued.closest('label')).toHaveTextContent('Issued Dec 10, 2026');
+    const notIssued = screen.getByRole('checkbox', {
+      name: /Nov 9/,
+    });
+    expect(notIssued.closest('label')).not.toHaveTextContent('Issued');
+  });
+
+  it('shows the issue date in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    statements({
+      state: 'ready',
+      periods: [{ ...newest, issuedOn: '2026-12-10' }],
+    });
+    renderWithProviders(<EarningsStatementsCard />);
+    expect(await screen.findByText(/^出具于 /)).toBeInTheDocument();
+  });
+
+  it('refreshes the periods after a download', async () => {
+    let listRequests = 0;
+    server.use(
+      http.get(`${API}/me/earnings-statements`, () => {
+        listRequests += 1;
+        return HttpResponse.json({ state: 'ready', periods: [newest] });
+      }),
+    );
+    servePdf();
+    captureDownloads();
+    const user = userEvent.setup();
+    renderWithProviders(<EarningsStatementsCard />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Most recent' }),
+    );
+    await user.click(download());
+    await waitFor(() => expect(listRequests).toBe(2));
   });
 
   it('downloads several chosen periods in one PDF', async () => {
@@ -247,9 +296,10 @@ describe('EarningsStatementsCard', () => {
     expect(
       await screen.findByText('完成入职资料（文件和证书）后即可申请。'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: '前往入职资料' }),
-    ).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByRole('link', { name: '前往入职资料' })).toHaveAttribute(
+      'href',
+      '/onboarding',
+    );
   });
 
   it('is translated into Chinese', async () => {
@@ -270,6 +320,9 @@ describe('EarningsStatementsCard', () => {
           state: 'ready',
           legalName: 'Jane Snow',
           certifications: [],
+          lettersPerSeason: 2,
+          lettersRemaining: 2,
+          issuedToday: false,
         }),
       ),
     );

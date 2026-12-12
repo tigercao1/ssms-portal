@@ -325,6 +325,9 @@ export const en: Messages = {
     noCertifications:
       "No verified certification will appear on your letter. Programs like Arc'teryx PRO ask for Level 2 or higher.",
     uploadCertificate: 'Upload a certificate',
+    lettersLeft: '{n} of {total} letters left this season',
+    issuedToday: 'Downloading again today does not use another letter.',
+    limitReached: 'You have used both letters for this season.',
   },
   earningsStatements: {
     title: 'Earnings statements',
@@ -333,6 +336,7 @@ export const en: Messages = {
       "Programs like Arc'teryx PRO accept statements paid within the last month.",
     choose: 'Pay periods',
     paidOn: 'Paid {date}',
+    issuedOn: 'Issued {date}',
     mostRecent: 'Most recent',
     download: 'Download PDF',
     downloadFailed: 'We couldn’t create your statement. Please try again.',

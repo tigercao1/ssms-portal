@@ -432,17 +432,22 @@ export interface MyCalendarStatus {
   connected: boolean;
 }
 
-export type EmploymentLetterState =
+export type InstructorDocumentState =
   | 'disabled'
   | 'not_eligible'
   | 'onboarding_incomplete'
   | 'legal_name_missing'
   | 'ready';
 
+export type EmploymentLetterState = InstructorDocumentState | 'limit_reached';
+
 export interface EmploymentLetterStatus {
   state: EmploymentLetterState;
   legalName: string | null;
   certifications: string[];
+  lettersPerSeason: number;
+  lettersRemaining: number;
+  issuedToday: boolean;
 }
 
 export interface EarningsStatementPeriod {
@@ -452,10 +457,11 @@ export interface EarningsStatementPeriod {
   paidOn: string;
   gross: number;
   currency: string;
+  issuedOn: string | null;
 }
 
 export interface EarningsStatements {
-  state: EmploymentLetterState;
+  state: InstructorDocumentState;
   periods: EarningsStatementPeriod[];
 }
 

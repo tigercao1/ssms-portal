@@ -298,6 +298,9 @@ export interface Messages {
     certificationsListed: string;
     noCertifications: string;
     uploadCertificate: string;
+    lettersLeft: string;
+    issuedToday: string;
+    limitReached: string;
   };
   earningsStatements: {
     title: string;
@@ -305,6 +308,7 @@ export interface Messages {
     recentHint: string;
     choose: string;
     paidOn: string;
+    issuedOn: string;
     mostRecent: string;
     download: string;
     downloadFailed: string;
