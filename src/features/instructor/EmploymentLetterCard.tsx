@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Banner, Button, Card } from '@/components';
 import { buttonClasses } from '@/components/Button';
 import { useT } from '@/i18n/core/I18nProvider';
+import { ApiError } from '@/lib/api';
 import { useDownloadEmploymentLetter, useMyEmploymentLetter } from './api';
 import { saveBlob } from './saveBlob';
 
@@ -14,6 +15,11 @@ export function EmploymentLetterCard() {
 
   if (!data || data.state === 'disabled') return null;
 
+  const limitError =
+    download.error instanceof ApiError && download.error.status === 429
+      ? download.error.message
+      : null;
+
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="text-lg">{t.employmentLetter.title}</h2>
@@ -23,7 +29,9 @@ export function EmploymentLetterCard() {
       )}
       {data.state === 'onboarding_incomplete' && (
         <>
-          <Banner tone="pending">{t.employmentLetter.onboardingIncomplete}</Banner>
+          <Banner tone="pending">
+            {t.employmentLetter.onboardingIncomplete}
+          </Banner>
           <Link
             to="/onboarding"
             className={buttonClasses({
@@ -48,6 +56,9 @@ export function EmploymentLetterCard() {
             {t.employmentLetter.addLegalName}
           </Link>
         </>
+      )}
+      {data.state === 'limit_reached' && (
+        <Banner tone="info">{t.employmentLetter.limitReached}</Banner>
       )}
       {data.state === 'ready' && (
         <>
@@ -77,8 +88,16 @@ export function EmploymentLetterCard() {
               </Link>
             </p>
           )}
+          <p className="text-sm text-ink">
+            {t.employmentLetter.lettersLeft
+              .replace('{n}', String(data.lettersRemaining))
+              .replace('{total}', String(data.lettersPerSeason))}
+            {data.issuedToday && ` ${t.employmentLetter.issuedToday}`}
+          </p>
           {download.isError && (
-            <Banner tone="error">{t.employmentLetter.downloadFailed}</Banner>
+            <Banner tone="error">
+              {limitError ?? t.employmentLetter.downloadFailed}
+            </Banner>
           )}
           <Button
             className="self-start"

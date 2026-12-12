@@ -305,6 +305,9 @@ export const zhCN: Messages = {
     noCertifications:
       "您的证明上不会列出已核实的证书。Arc'teryx PRO 等项目要求二级或以上资格。",
     uploadCertificate: '上传证书',
+    lettersLeft: '本季还可出具 {n} 份证明（共 {total} 份）',
+    issuedToday: '今天再次下载不会占用新的份数。',
+    limitReached: '本季的两份证明均已使用。',
   },
   earningsStatements: {
     title: '收入明细',
@@ -312,6 +315,7 @@ export const zhCN: Messages = {
     recentHint: "Arc'teryx PRO 等项目接受最近一个月内支付的收入明细。",
     choose: '发薪周期',
     paidOn: '支付于 {date}',
+    issuedOn: '出具于 {date}',
     mostRecent: '最近一期',
     download: '下载 PDF',
     downloadFailed: '无法生成您的收入明细，请重试。',

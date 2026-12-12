@@ -39,34 +39,47 @@ export function useMyCalendarStatus(enabled: boolean) {
   });
 }
 
+const EMPLOYMENT_LETTER_KEY = ['me', 'employment-letter'] as const;
+
 export function useMyEmploymentLetter() {
   return useQuery({
-    queryKey: ['me', 'employment-letter'] as const,
+    queryKey: EMPLOYMENT_LETTER_KEY,
     queryFn: () => api<EmploymentLetterStatus>('/me/employment-letter'),
   });
 }
 
 export function useDownloadEmploymentLetter() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
       api<Blob>('/me/employment-letter/letter.pdf', { responseType: 'blob' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: EMPLOYMENT_LETTER_KEY }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 429)
+        void qc.invalidateQueries({ queryKey: EMPLOYMENT_LETTER_KEY });
+    },
   });
 }
 
+const EARNINGS_STATEMENTS_KEY = ['me', 'earnings-statements'] as const;
+
 export function useMyEarningsStatements() {
   return useQuery({
-    queryKey: ['me', 'earnings-statements'] as const,
+    queryKey: EARNINGS_STATEMENTS_KEY,
     queryFn: () => api<EarningsStatements>('/me/earnings-statements'),
   });
 }
 
 export function useDownloadEarningsStatements() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (periodIds: string[]) =>
       api<Blob>(
         `/me/earnings-statements/statement.pdf?periods=${periodIds.map(encodeURIComponent).join(',')}`,
         { responseType: 'blob' },
       ),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: EARNINGS_STATEMENTS_KEY }),
   });
 }
 
