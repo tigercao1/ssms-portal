@@ -47,6 +47,7 @@ import {
   type Field,
   type PublishRequest,
   type Template,
+  type TemplateAssignGroup,
   type TemplateAssignmentQuery,
   type TemplateCreate,
   type TemplatePatch,
@@ -102,11 +103,16 @@ export function useUpdateTemplate() {
 export function usePublishPreview(
   id: string,
   season: string | null,
-  options: { fresh?: boolean } = {},
+  options: {
+    fresh?: boolean;
+    group?: TemplateAssignGroup;
+    enabled?: boolean;
+  } = {},
 ) {
   return useQuery({
-    queryKey: documentsKeys.publishPreview(id, season),
-    queryFn: () => getPublishPreview(id, season ?? undefined),
+    queryKey: documentsKeys.publishPreview(id, season, options.group),
+    queryFn: () => getPublishPreview(id, season ?? undefined, options.group),
+    enabled: options.enabled ?? true,
     placeholderData: options.fresh ? undefined : (prev) => prev,
     ...(options.fresh
       ? { staleTime: 0, refetchOnMount: 'always' as const }

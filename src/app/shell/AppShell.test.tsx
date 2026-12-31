@@ -8,15 +8,21 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  Outlet,
   Route,
   Routes,
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
+import { useState } from 'react';
+import { focusManager, useMutation, useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { AppShell } from './AppShell';
+import { RequireOwnInstructorRecord } from '@/app/router/guards';
+import { AffiliatedOnly } from '@/features/instructor/AffiliatedOnly';
 import { renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
-import { fakeAdminList, server } from '@/test/msw';
+import { fakeAdminList, fakeProfile, server } from '@/test/msw';
 import {
   createDocumentsState,
   documentsHandlers,
@@ -495,6 +501,7 @@ describe('AppShell instructor nav', () => {
 
   it('lists Lessons & pay right after Onboarding', async () => {
     renderInstructorShell('approved');
+    await screen.findByRole('link', { name: 'Lessons & pay' });
     const links = within(
       screen.getByRole('navigation', { name: 'Instructor' }),
     ).getAllByRole('link');
@@ -528,13 +535,44 @@ describe('AppShell instructor nav', () => {
     ).toHaveAttribute('href', '/students');
   });
 
-  it('unlocks My students and waivers once approved, before onboarding is done', async () => {
+  it('keeps My students and waivers locked once approved, until onboarding is done', async () => {
     renderInstructorShell('approved', {});
-    await screen.findByRole('link', {
-      name: 'Lessons & pay Locked until you finish onboarding',
-    });
     expect(
-      screen.getByRole('link', { name: 'My students and waivers' }),
+      await screen.findByRole('link', {
+        name: 'My students and waivers Locked until you finish onboarding',
+      }),
+    ).toHaveAttribute('href', '/students');
+  });
+
+  it('unlocks My students and waivers once onboarding is complete', async () => {
+    renderInstructorShell('approved');
+    const link = await screen.findByRole('link', {
+      name: 'My students and waivers',
+    });
+    await waitFor(() => expect(link.querySelector('svg')).toBeNull());
+  });
+
+  it('locks My students and waivers for a non-affiliated person until onboarding is done', async () => {
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: 'non_affiliated' }),
+      ),
+    );
+    renderInstructorShell('approved', {});
+    expect(
+      await screen.findByRole('link', {
+        name: 'My students and waivers Locked until you finish onboarding',
+      }),
+    ).toHaveAttribute('href', '/students');
+  });
+
+  it('says why My students and waivers is locked in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    renderInstructorShell('approved', {});
+    expect(
+      await screen.findByRole('link', {
+        name: '我的学员与免责声明 完成入职资料后解锁',
+      }),
     ).toHaveAttribute('href', '/students');
   });
 
@@ -551,10 +589,9 @@ describe('AppShell instructor nav', () => {
   it('labels Lessons & pay in Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     renderInstructorShell('approved');
-    expect(screen.getByRole('link', { name: '课程与工资' })).toHaveAttribute(
-      'href',
-      '/lessons',
-    );
+    expect(
+      await screen.findByRole('link', { name: '课程与工资' }),
+    ).toHaveAttribute('href', '/lessons');
   });
 
   it('locks Lesson insurance while pending or rejected', async () => {
@@ -623,6 +660,224 @@ describe('AppShell instructor nav', () => {
     expect(
       screen.queryByText('Locked until your profile is approved'),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows no Lessons & pay to a non-affiliated instructor, even while the profile loads', async () => {
+    let releaseProfile = () => {};
+    const profileReady = new Promise<void>((resolve) => {
+      releaseProfile = resolve;
+    });
+    server.use(
+      http.get(`${API}/me/instructor`, async () => {
+        await profileReady;
+        return HttpResponse.json({
+          ...fakeProfile,
+          instructorType: 'non_affiliated',
+        });
+      }),
+    );
+    renderInstructorShell('approved');
+    await screen.findByRole('link', { name: 'Onboarding' });
+    const nav = screen.getByRole('navigation', { name: 'Instructor' });
+    expect(
+      within(nav).queryByRole('link', { name: /Lessons & pay/ }),
+    ).not.toBeInTheDocument();
+
+    releaseProfile();
+    await waitFor(() =>
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((l) => l.getAttribute('href')),
+      ).toEqual([
+        '/profile',
+        '/onboarding',
+        '/insurance',
+        '/students',
+        '/settings',
+      ]),
+    );
+  });
+
+  it('updates the tabs when a refetch brings a type changed by an admin', async () => {
+    let instructorType = 'affiliated';
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType }),
+      ),
+    );
+    renderInstructorShell('approved');
+    const nav = screen.getByRole('navigation', { name: 'Instructor' });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+
+    instructorType = 'non_affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(
+        within(nav).queryByRole('link', { name: /Lessons & pay/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    instructorType = 'affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+    act(() => focusManager.setFocused(undefined));
+  });
+
+  it('treats a profile without a type as one of ours', async () => {
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: undefined }),
+      ),
+    );
+    renderInstructorShell('approved');
+    expect(
+      await screen.findByRole('link', { name: 'Lessons & pay' }),
+    ).toHaveAttribute('href', '/lessons');
+  });
+});
+
+describe('AppShell after an admin changes the type', () => {
+  let instructorType: 'affiliated' | 'non_affiliated';
+  let profileCalls: number;
+  let lessonCalls: number;
+
+  function LessonsProbe() {
+    const lessons = useMutation({
+      mutationFn: () => api('/me/lessons'),
+    });
+    return (
+      <button type="button" onClick={() => lessons.mutate()}>
+        Load lessons
+      </button>
+    );
+  }
+
+  function LessonsQueryProbe() {
+    const [enabled, setEnabled] = useState(false);
+    useQuery({
+      queryKey: ['me', 'lessons'],
+      queryFn: () => api('/me/lessons'),
+      enabled,
+    });
+    return (
+      <button type="button" onClick={() => setEnabled(true)}>
+        Open lessons
+      </button>
+    );
+  }
+
+  function renderSwitchedShell(start: 'affiliated' | 'non_affiliated') {
+    session.isAdmin = false;
+    instructorType = start;
+    profileCalls = 0;
+    lessonCalls = 0;
+    server.use(
+      ...documentsHandlers(
+        createDocumentsState({ meApprovalStatus: 'approved', ...ONBOARDED }),
+      ),
+      http.get(`${API}/me/instructor`, () => {
+        profileCalls += 1;
+        return HttpResponse.json({ ...fakeProfile, instructorType });
+      }),
+      http.get(`${API}/me/lessons`, () => {
+        lessonCalls += 1;
+        return HttpResponse.json(
+          {
+            statusCode: 403,
+            message:
+              'Lessons and pay are only for instructors who teach for the school',
+            reason: 'non_affiliated',
+          },
+          { status: 403 },
+        );
+      }),
+    );
+    renderWithProviders(
+      <>
+        <CaptureNavigate />
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route
+              path="/profile"
+              element={
+                <>
+                  <LessonsProbe />
+                  <LessonsQueryProbe />
+                </>
+              }
+            />
+            <Route path="/onboarding" element={<p>Onboarding page</p>} />
+          </Route>
+        </Routes>
+      </>,
+      { route: '/profile' },
+    );
+    return screen.getByRole('navigation', { name: 'Instructor' });
+  }
+
+  const lessonsTab = (nav: HTMLElement) =>
+    within(nav).queryByRole('link', { name: /Lessons & pay/ });
+
+  it('refetches the profile once when a query is refused as non-affiliated, and drops Lessons & pay', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+    expect(profileCalls).toBe(1);
+
+    instructorType = 'non_affiliated';
+    await userEvent.click(screen.getByRole('button', { name: 'Open lessons' }));
+
+    await waitFor(() => expect(lessonsTab(nav)).not.toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(1);
+  });
+
+  it('refetches the profile once when an action is refused as non-affiliated', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+
+    instructorType = 'non_affiliated';
+    await userEvent.click(screen.getByRole('button', { name: 'Load lessons' }));
+
+    await waitFor(() => expect(lessonsTab(nav)).not.toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+  });
+
+  it('does not loop when the refetched profile still says affiliated', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open lessons' }));
+    await waitFor(() => expect(profileCalls).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(1);
+    expect(lessonsTab(nav)).toBeInTheDocument();
+  });
+
+  it('brings Lessons & pay back on the next page once an admin switches them back', async () => {
+    const nav = renderSwitchedShell('non_affiliated');
+    await waitFor(() => expect(profileCalls).toBe(1));
+    await screen.findByRole('link', { name: 'Onboarding' });
+    expect(lessonsTab(nav)).not.toBeInTheDocument();
+
+    instructorType = 'affiliated';
+    act(() => navigate('/onboarding'));
+
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(0);
   });
 });
 
@@ -741,7 +996,7 @@ describe('AppShell my instructor pages', () => {
         ['Onboarding', '/onboarding'],
         [`Lesson insurance ${ONBOARDING_LOCK}`, '/insurance'],
         [`Lessons & pay ${ONBOARDING_LOCK}`, '/lessons'],
-        ['My students and waivers', '/students'],
+        [`My students and waivers ${ONBOARDING_LOCK}`, '/students'],
         ['Settings', '/settings'],
       ],
     ],
@@ -893,6 +1148,72 @@ describe('AppShell my instructor pages', () => {
       within(menu()).queryByRole('button', { name: 'My instructor pages' }),
     ).toBeNull();
     expect(meRequests()).toEqual([]);
+  });
+
+  it.each(['/admin', '/profile', '/lessons', '/students'])(
+    'sends no /me request for an admin without a record who opens %s',
+    async (route) => {
+      serveAdminList([ownRecord('auth-someone-else')]);
+      renderWithProviders(
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/admin" element={<p>Dashboard page</p>} />
+            <Route
+              element={
+                <RequireOwnInstructorRecord>
+                  <Outlet />
+                </RequireOwnInstructorRecord>
+              }
+            >
+              <Route path="/profile" element={<p>Profile page</p>} />
+              <Route
+                path="/lessons"
+                element={
+                  <AffiliatedOnly>
+                    <p>Lessons page</p>
+                  </AffiliatedOnly>
+                }
+              />
+              <Route path="/students" element={<p>Students page</p>} />
+            </Route>
+          </Route>
+        </Routes>,
+        { route },
+      );
+      expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        within(menu()).queryByRole('button', { name: 'My instructor pages' }),
+      ).toBeNull();
+      expect(meRequests()).toEqual([]);
+    },
+  );
+
+  it('gives an admin who is a non-affiliated instructor their tabs without Lessons & pay', async () => {
+    serveAdminList([{ ...ownRecord(), instructorType: 'non_affiliated' }]);
+    serveChecklist('approved');
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: 'non_affiliated' }),
+      ),
+    );
+    renderAt('/profile');
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(meRequests()).toContain('/me/instructor'));
+    await waitFor(() =>
+      expect(
+        linkSummary(screen.getByRole('group', { name: 'My instructor pages' })),
+      ).toEqual([
+        ['My profile', '/profile'],
+        ['Onboarding', '/onboarding'],
+        ['Lesson insurance', '/insurance'],
+        ['My students and waivers', '/students'],
+        ['Settings', '/settings'],
+      ]),
+    );
+    expect(
+      within(menu()).queryByRole('link', { name: /Lessons & pay/ }),
+    ).toBeNull();
   });
 
   it('calls no /me endpoint while the record is still being looked up', async () => {

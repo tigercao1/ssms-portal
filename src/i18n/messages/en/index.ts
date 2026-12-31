@@ -80,6 +80,12 @@ export const en: Messages = {
       'Too many emails were requested. Please wait a minute and try again.',
     resendIn: 'Resend in {seconds}s',
     resendInMinutes: 'Resend in {minutes} min',
+    instructorTypeLegend: 'How do you work with us?',
+    typeAffiliated: 'I teach for the school',
+    typeAffiliatedHint: 'You teach lessons for SSnow.',
+    typeNonAffiliated: 'I only use the lesson insurance',
+    typeNonAffiliatedHint:
+      "You don't teach for SSnow. You teach your own private lessons and insure them with our lesson insurance.",
   },
   activation: {
     verifyingTitle: 'Activating your account…',
@@ -235,6 +241,13 @@ export const en: Messages = {
     slotUploadPhoto: 'Upload photo',
     slotReplacePhoto: 'Replace photo',
     slotRemovePhoto: 'Remove photo',
+    pendingBannerBasic:
+      'Your profile is pending review. You can keep editing. Onboarding opens once an admin approves it.',
+    inactiveBannerBasic: 'Your account is deactivated.',
+    basicsSection: 'Basic information',
+    certsHintBasic:
+      'Add each certification you hold. You upload its membership card on the Onboarding page.',
+    membershipCards: 'Membership cards',
   },
   goLive: {
     livePill: 'Live',
@@ -307,6 +320,8 @@ export const en: Messages = {
       'Used for emails from SSMS and as the starting language for your bio. To change the website language, use the language switch in the header.',
     account: 'Account',
     signedInAs: 'Signed in as',
+    preferredLanguageHintBasic:
+      'Used for emails from SSMS. To change the language of this portal, use the language switch in the header.',
   },
   employmentLetter: {
     title: 'Letter of engagement',
@@ -425,6 +440,29 @@ export const en: Messages = {
     editingName: 'Editing {name}',
     displayOrder: 'Display order (lower shows first)',
     displayOrderInvalid: 'Enter a whole number, 0 or more, or leave it empty.',
+    colType: 'Type',
+    typeAffiliated: 'Our instructor',
+    typeNonAffiliated: 'Non-affiliated',
+    typeSection: 'Instructor type',
+    typeAffiliatedHint:
+      'Teaches for SSnow: full profile, website listing, booking and pay.',
+    typeNonAffiliatedHint:
+      "Doesn't teach for SSnow. Uses our lesson insurance only.",
+    typeToNonAffiliated: 'Change to non-affiliated',
+    typeToAffiliated: 'Change to our instructor',
+    typeToNonAffiliatedConfirm:
+      'Change this person to non-affiliated? They come off the website and Shopify, and they can no longer be booked or given a new pay rate. They no longer see Lessons & pay, the letter of engagement or earnings statements. They keep onboarding and lesson insurance. Nothing is deleted: their photo, bio, lessons, pay and signed documents are only hidden, and past lessons not yet paid stay in payroll. Changing them back shows everything again.',
+    typeToAffiliatedConfirm:
+      'Change this person to our instructor? They get the full profile, Lessons & pay, the letter of engagement and earnings statements again, with everything they had before. They can be booked, and their profile goes on the website once it is complete.',
+    typeUpcomingClassesOne:
+      'They still have 1 upcoming class. Cancel it or give it to another instructor, then try again.',
+    typeUpcomingClassesMany:
+      'They still have {count} upcoming classes. Cancel them or give them to other instructors, then try again.',
+    takeOfflineConfirmBasic:
+      'Take this person offline? They lose onboarding and lesson insurance until you put them back online, and they are notified by email.',
+    putOnlineConfirmBasic:
+      'Put this person back online? Onboarding and lesson insurance open for them again.',
+    stageOnboardingComplete: 'Onboarding complete',
   },
   instructorExport: {
     open: 'Export CSV',
@@ -1037,8 +1075,11 @@ export const en: Messages = {
     templateStatusDraft: 'Draft',
     templateStatusLive: 'Live',
     templateStatusRetired: 'Retired',
-    audienceAll: 'All instructors',
-    audienceSelected: 'Selected',
+    audienceEveryone: 'Everyone',
+    audienceAffiliated: 'Our instructors',
+    audienceNonAffiliated: 'Non-affiliated instructors',
+    audienceSelected: 'Selected people',
+    audienceCurrent: 'Current',
     audienceAllDetail:
       '{assigned} of {approved} approved assigned · {done} signed',
     audienceAllDetailRead:
@@ -1057,12 +1098,14 @@ export const en: Messages = {
     publishTitle: 'Publish “{title}”',
     publishIntro: "Instructors can see and sign it once it's published.",
     publishWho: 'Who gets it',
-    publishAllLabel: 'All instructors',
-    publishAllHint:
-      'Every approved instructor now, and every instructor you approve later in this season.',
-    publishSelectedLabel: 'Selected instructors',
+    publishEveryoneHint:
+      'Our instructors and non-affiliated instructors: everyone approved now, and everyone you approve later in this season.',
+    publishAffiliatedHint:
+      'Instructors who teach for the school: everyone approved now, and everyone you approve later in this season.',
+    publishNonAffiliatedHint:
+      'Instructors who only use our lesson insurance: everyone approved now, and everyone you approve later in this season.',
     publishSelectedHint:
-      'Only the instructors you pick. Nobody is added automatically.',
+      'Only the people you pick, of either type. Nobody is added automatically.',
     publishAssignsNow: 'Assigns now to {count} and emails them.',
     publishApprovedCount: '{n} approved instructors',
     publishPendingLater: '{count} get it automatically when you approve them.',
@@ -1076,14 +1119,16 @@ export const en: Messages = {
     changeAudienceTitle: 'Change audience of “{title}”',
     changeAudienceFromTo: 'From {from} to {to}.',
     changeAudienceAllLater:
-      'Instructors you approve later in this season get it automatically.',
+      'People in this group you approve later in this season get it automatically.',
+    changeAudienceGroupRemoves:
+      'People outside the new group lose it if they have not finished it. Completed copies are kept.',
     changeAudienceSelectedEffect:
       "Existing assignments are kept; new instructors won't get it automatically.",
     changeAudienceAndEmail: 'Change and email {n}',
-    changedToAll:
-      '{title} now goes to all instructors. Assigned to {created} instructors.',
+    changedToGroup:
+      '{title} now goes to {group}. Assigned to {created} instructors.',
     changedToSelected:
-      '{title} now goes to selected instructors. Existing assignments are kept.',
+      '{title} now goes to selected people. Existing assignments are kept.',
     delete: 'Delete',
     deleteFor: 'Delete {title}',
     deleteLocked: 'Someone has completed this document. Retire it instead.',
@@ -1458,6 +1503,22 @@ export const en: Messages = {
     needsResign: 'Needs re-sign',
     capped: 'Showing the first {n} students. Search by name to find others.',
     loadFailed: 'Could not load your students.',
+    onboardingTitle: 'Finish onboarding to see your students and waivers',
+    onboardingBody:
+      'My students and waivers opens once every required document on your onboarding checklist is done and your membership cards are approved.',
+    onboardingOpen: 'Go to onboarding',
+    emptyHint:
+      'Copy your waiver link above and send it to your students. They show up here once they sign.',
+    emptyHintNoLink:
+      'Students who sign the waiver through your personal link show up here.',
+    waiverLinkHint:
+      'Your own waiver link: students who sign through it show up in this list.',
+    waiverLinkFailed: 'Could not load your waiver link.',
+    copyZh: 'Copy your Chinese waiver link',
+    copyEn: 'Copy your English waiver link',
+    copiedZh: 'Copied the Chinese link',
+    copiedEn: 'Copied the English link',
+    copyFailed: "Couldn't copy the link",
   },
   waiver: {
     signed: 'Waiver signed {date}',
@@ -2123,6 +2184,18 @@ export const en: Messages = {
     deactivatedTitle: 'Your profile is deactivated',
     deactivatedBody:
       "You can't sign documents or upload membership cards while deactivated. Your past lessons and pay are still under Lessons & pay.",
+    missingBasicsTitle: 'A few details are missing',
+    missingBasicsBody: 'To finish onboarding, we still need {fields}.',
+    basicLegalName: 'your legal name',
+    basicDateOfBirth: 'your date of birth',
+    basicMembershipCard: 'a membership card',
+    deactivatedBodyBasic:
+      "You can't sign documents or upload membership cards while deactivated.",
+    documentsComingTitle: 'Your documents are on the way',
+    documentsComingBody:
+      'Your safety documents will appear here once they are sent to you. Nothing is needed from you for now.',
+    documentsComingBodyElsewhere:
+      'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
   },
   signer: {
     signatureTitle: 'Your signature',
@@ -2250,7 +2323,8 @@ export const en: Messages = {
     waiverFor: 'Lesson {lesson} student {n} signed the club waiver',
     waiverTick: '✓ waiver',
     removeStudent: 'Remove lesson {lesson} student {n}',
-    copyHint: '⧉ 中文 / ⧉ EN: copy the waiver link to send to your students',
+    copyHint:
+      '⧉ 中文 / ⧉ EN: copy your waiver link; students who sign it show up in My students and waivers',
     copyZh: 'Copy the Chinese waiver link',
     copyEn: 'Copy the English waiver link',
     copiedZh: 'Copied the Chinese waiver link',

@@ -230,6 +230,9 @@ export interface LookupsMockState {
   studentQueries: (string | null)[];
   checkEmails: string[];
   links: { assignmentId: string; customerId: string }[];
+  waiverCode: string | null;
+  waiverLinkFails: boolean;
+  waiverLinkRequests: number;
 }
 
 export function createLookupsState(
@@ -248,6 +251,9 @@ export function createLookupsState(
     studentQueries: [],
     checkEmails: [],
     links: [],
+    waiverCode: 'abcdefghjk23',
+    waiverLinkFails: false,
+    waiverLinkRequests: 0,
     ...overrides,
   };
 }
@@ -402,6 +408,27 @@ export function lookupsHandlers(
       return HttpResponse.json(
         state.students.filter((s) => !q || includes(s.name, q)),
       );
+    }),
+    http.get(`${apiBase}/me/students/waiver-link`, () => {
+      state.waiverLinkRequests += 1;
+      if (state.waiverLinkFails)
+        return HttpResponse.json({ message: 'boom' }, { status: 500 });
+      if (state.meStatus === 'none')
+        return HttpResponse.json({ message: 'Not found' }, { status: 404 });
+      if (state.meStatus !== 'approved' || state.waiverCode === null)
+        return HttpResponse.json(
+          {
+            message: 'Your waiver link is not available',
+            reason:
+              state.meStatus === 'approved'
+                ? 'onboarding_incomplete'
+                : state.meStatus === 'pending'
+                  ? 'pending_approval'
+                  : state.meStatus,
+          },
+          { status: 403 },
+        );
+      return HttpResponse.json({ code: state.waiverCode });
     }),
     http.get(
       `${apiBase}/admin/documents/assignments/:id/signed-url`,

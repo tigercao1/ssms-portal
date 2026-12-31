@@ -298,6 +298,7 @@ export function listAdminInstructors(
   const stages = params.getAll('stage').flatMap((s) => s.split(','));
   const active = params.get('active');
   const calendarConnected = params.get('calendarConnected');
+  const instructorType = params.get('instructorType');
   const tokens = (params.get('q') ?? '')
     .toLowerCase()
     .split(/\s+/)
@@ -312,6 +313,8 @@ export function listAdminInstructors(
       (active === null || String(r.isActive) === active) &&
       (calendarConnected === null ||
         String(r.calendarConnected) === calendarConnected) &&
+      (instructorType === null ||
+        (r.instructorType ?? 'affiliated') === instructorType) &&
       tokens.every((token) => haystack.includes(token))
     );
   });

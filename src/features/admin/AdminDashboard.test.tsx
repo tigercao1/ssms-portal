@@ -165,6 +165,29 @@ describe('AdminDashboard (W2.6)', () => {
     ]);
   });
 
+  it('lists non-affiliated people in the same review queue, with a type badge', async () => {
+    serveRoster([
+      instructor('nia', 'Nia Basin', {
+        approvalStatus: 'pending',
+        instructorType: 'non_affiliated',
+        stage: 'pending',
+      }),
+      instructor('pia', 'Pia Crest', {
+        approvalStatus: 'pending',
+        stage: 'pending',
+      }),
+    ]);
+    renderWithProviders(<AdminDashboard />);
+    const nia = await screen.findByRole('link', { name: /Nia Basin/ });
+    expect(nia).toHaveAttribute('href', '/admin/instructors/nia');
+    expect(within(nia).getByText('Non-affiliated')).toBeInTheDocument();
+    const pia = screen.getByRole('link', { name: /Pia Crest/ });
+    expect(within(pia).queryByText('Non-affiliated')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Non-affiliated applications' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('labels the link to every pending instructor in Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     serveRoster(pendingRoster);

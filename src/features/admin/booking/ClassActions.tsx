@@ -45,6 +45,7 @@ import type {
   BookingWarning,
   UpdateBookingInput,
 } from './types';
+import { isAffiliated } from '@/lib/instructorType';
 
 type Open = 'move' | 'cancel' | null;
 
@@ -271,6 +272,7 @@ function MoveDialog({
   const [sendEmails, setSendEmails] = useState(true);
 
   const instructorOptions = (instructors.data ?? [])
+    .filter(isAffiliated)
     .map((i) => ({
       id: i.id,
       name: localizeField(i.displayNameEn, i.displayNameZh, locale) || i.email,

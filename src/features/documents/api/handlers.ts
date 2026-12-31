@@ -14,8 +14,11 @@ import type {
   DocumentLanguage,
   DocumentReviewItem,
   Field,
+  MissingBasic,
+  MyChecklist,
   PublishRequest,
   Template,
+  TemplateAssignGroup,
   TemplateCreate,
   TemplatePatch,
   TemplatePage,
@@ -52,10 +55,12 @@ export interface DocumentsMockState {
   certUploads: CertUpload[];
   instructorIds: string[];
   pendingInstructorIds: string[];
+  nonAffiliatedInstructorIds: string[];
   meInstructorId: string;
   meApprovalStatus: 'approved' | 'pending' | 'rejected';
   meIsActive: boolean;
   meCerts: { org: CertOrg; track: CertTrack; level: number }[];
+  meMissingBasics: MissingBasic[];
   uploadedSources: Map<string, ArrayBuffer>;
   uploadedCerts: Map<string, ArrayBuffer>;
   reminded: string[];
@@ -78,6 +83,7 @@ export function createDocumentsState(
     certUploads: structuredClone(sampleCertUploads),
     instructorIds: ['inst-1'],
     pendingInstructorIds: [],
+    nonAffiliatedInstructorIds: [],
     meInstructorId: 'inst-1',
     meApprovalStatus: 'approved',
     meIsActive: true,
@@ -85,6 +91,7 @@ export function createDocumentsState(
       { org: 'csia', track: 'regular', level: 3 },
       { org: 'casi', track: 'park', level: 2 },
     ],
+    meMissingBasics: [],
     uploadedSources: new Map(),
     uploadedCerts: new Map(),
     reminded: [],
@@ -211,6 +218,14 @@ export function documentsHandlers(
   const A = apiBase;
   const findTemplate = (id: unknown) =>
     state.templates.find((t) => t.id === id);
+  const inGroup = (group: TemplateAssignGroup, id: string) =>
+    group === 'everyone' ||
+    (group === 'non_affiliated') ===
+      state.nonAffiliatedInstructorIds.includes(id);
+  const groupOf = (t: Template): TemplateAssignGroup =>
+    t.assignGroup ?? 'affiliated';
+  const approvedIn = (group: TemplateAssignGroup) =>
+    state.instructorIds.filter((id) => inGroup(group, id));
   const present = (t: Template): Template => {
     const open = state.assignments.filter(
       (a) =>
@@ -219,10 +234,11 @@ export function documentsHandlers(
         t.season !== null &&
         a.season === t.season,
     );
+    const approvedIds =
+      t.assignTo === 'all' ? approvedIn(groupOf(t)) : state.instructorIds;
     const approvedOpen = open.filter(
       (a) =>
-        a.subjectType === 'instructor' &&
-        state.instructorIds.includes(a.subjectId),
+        a.subjectType === 'instructor' && approvedIds.includes(a.subjectId),
     );
     return withDerived({
       ...t,
@@ -240,7 +256,9 @@ export function documentsHandlers(
       approvedCount:
         t.status === 'draft' || t.season === null
           ? 0
-          : state.instructorIds.length,
+          : t.assignTo === 'all'
+            ? approvedIn(groupOf(t)).length
+            : state.instructorIds.length,
     });
   };
   const assignToInstructors = (
@@ -488,11 +506,12 @@ export function documentsHandlers(
       ({ params, request }) => {
         const t = findTemplate(params.id);
         if (!t) return notFound();
-        const season =
-          new URL(request.url).searchParams.get('season') ??
-          state.season ??
-          MOCK_SEASON;
-        const alreadyAssignedCount = state.instructorIds.filter((id) =>
+        const query = new URL(request.url).searchParams;
+        const season = query.get('season') ?? state.season ?? MOCK_SEASON;
+        const group = (query.get('assignGroup') ??
+          'affiliated') as TemplateAssignGroup;
+        const approved = approvedIn(group);
+        const alreadyAssignedCount = approved.filter((id) =>
           state.assignments.some(
             (a) =>
               a.templateId === t.id &&
@@ -503,8 +522,10 @@ export function documentsHandlers(
         ).length;
         return HttpResponse.json({
           season,
-          approvedCount: state.instructorIds.length,
-          pendingCount: state.pendingInstructorIds.length,
+          approvedCount: approved.length,
+          pendingCount: state.pendingInstructorIds.filter((id) =>
+            inGroup(group, id),
+          ).length,
           alreadyAssignedCount,
         });
       },
@@ -542,17 +563,20 @@ export function documentsHandlers(
           return badRequest(
             'instructorIds can only be sent when assigning to selected instructors',
           );
+        if (body.assignGroup && body.assignTo !== 'all')
+          return badRequest('assignGroup is only valid with assignTo all');
         const season = body.season ?? state.season ?? MOCK_SEASON;
         Object.assign(t, {
           status: 'live',
           assignTo: body.assignTo,
+          assignGroup: body.assignGroup ?? 'affiliated',
           season,
           publishedAt: nowIso(),
           updatedAt: nowIso(),
         });
         const { created, skipped } =
           body.assignTo === 'all'
-            ? assignToInstructors(t, season, state.instructorIds)
+            ? assignToInstructors(t, season, approvedIn(groupOf(t)))
             : assignToInstructors(t, season, body.instructorIds ?? []);
         return HttpResponse.json({ template: present(t), created, skipped });
       },
@@ -569,21 +593,39 @@ export function documentsHandlers(
           return conflict(
             "Only a published document's audience can be changed",
           );
-        if (t.assignTo === body.assignTo)
+        if (body.assignGroup && body.assignTo !== 'all')
+          return badRequest('assignGroup is only valid with assignTo all');
+        const nextGroup = body.assignGroup ?? 'affiliated';
+        if (
+          t.assignTo === body.assignTo &&
+          (body.assignTo === 'selected' || groupOf(t) === nextGroup)
+        )
           return conflict('This document already has that audience');
         if (body.assignTo === 'all' && t.audience !== 'instructor')
           return badRequest(
             'Only instructor documents can be published to all instructors',
           );
         const season = t.season ?? state.season ?? MOCK_SEASON;
+        if (body.assignTo === 'all')
+          for (const a of state.assignments)
+            if (
+              a.templateId === t.id &&
+              a.season === season &&
+              a.subjectType === 'instructor' &&
+              a.status !== 'completed' &&
+              a.status !== 'archived' &&
+              !inGroup(nextGroup, a.subjectId)
+            )
+              a.status = 'archived';
         Object.assign(t, {
           assignTo: body.assignTo,
+          assignGroup: body.assignTo === 'all' ? nextGroup : groupOf(t),
           season,
           updatedAt: nowIso(),
         });
         const { created, skipped } =
           body.assignTo === 'all'
-            ? assignToInstructors(t, season, state.instructorIds)
+            ? assignToInstructors(t, season, approvedIn(nextGroup))
             : { created: 0, skipped: 0 };
         return HttpResponse.json({ template: present(t), created, skipped });
       },
@@ -1018,8 +1060,8 @@ export function documentsHandlers(
       },
     ),
 
-    http.get(`${A}/me/documents`, () =>
-      HttpResponse.json(
+    http.get(`${A}/me/documents`, () => {
+      const checklist: MyChecklist =
         !state.meIsActive || state.meApprovalStatus === 'rejected'
           ? {
               season: state.season,
@@ -1047,9 +1089,13 @@ export function documentsHandlers(
                   (u) => u.instructorId === state.meInstructorId,
                 ),
                 state.season,
-              ),
-      ),
-    ),
+              );
+      return HttpResponse.json({
+        ...checklist,
+        complete: checklist.complete && state.meMissingBasics.length === 0,
+        missingBasics: state.meMissingBasics,
+      });
+    }),
     http.get(`${A}/me/documents/:assignmentId`, ({ params, request }) => {
       if (!state.meIsActive) return deactivated();
       if (state.meApprovalStatus !== 'approved')

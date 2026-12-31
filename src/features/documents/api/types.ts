@@ -5,6 +5,7 @@ export type TemplateAudience = 'instructor' | 'customer';
 export type TemplateStatus = 'draft' | 'live' | 'retired';
 export type DocumentLanguage = 'en' | 'zh';
 export type TemplateAssignTo = 'all' | 'selected';
+export type TemplateAssignGroup = 'everyone' | 'affiliated' | 'non_affiliated';
 export type ChecklistLockReason =
   | 'pending_approval'
   | 'rejected'
@@ -86,6 +87,7 @@ export interface TemplateSummary {
   required: boolean;
   status: TemplateStatus;
   assignTo: TemplateAssignTo | null;
+  assignGroup?: TemplateAssignGroup;
   season: string | null;
   publishedAt: string | null;
   hasCompletedAssignments: boolean;
@@ -159,12 +161,14 @@ export interface PublishPreview {
 
 export interface PublishRequest {
   assignTo: TemplateAssignTo;
+  assignGroup?: TemplateAssignGroup;
   season?: string;
   instructorIds?: string[];
 }
 
 export interface ChangeAudienceRequest {
   assignTo: TemplateAssignTo;
+  assignGroup?: TemplateAssignGroup;
 }
 
 export interface PublishResult {
@@ -367,12 +371,19 @@ export type ChecklistItem =
   | DocumentPreviewItem
   | CertificationChecklistItem;
 
+export type MissingBasic =
+  | 'legalName'
+  | 'dateOfBirth'
+  | 'membershipCard'
+  | 'documents';
+
 export interface MyChecklist {
   season: string | null;
   locked: boolean;
   lockReason: ChecklistLockReason | null;
   complete: boolean;
   items: ChecklistItem[];
+  missingBasics?: MissingBasic[];
 }
 
 /** E-sign consent wording, owned by the API and shown verbatim. */

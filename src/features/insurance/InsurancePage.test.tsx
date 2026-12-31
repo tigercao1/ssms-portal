@@ -12,6 +12,7 @@ import {
   insuranceHandlers,
   insuranceRecord,
   LOCATIONS,
+  MOCK_WAIVER_CODE,
   myInsurance,
   onboardingInsurance,
   paidRequest,
@@ -361,6 +362,77 @@ describe('InsurancePage list', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('add-lesson')).not.toBeInTheDocument();
     expect(screen.queryByTestId('new-request')).not.toBeInTheDocument();
+  });
+
+  it('names the missing basics above the onboarding lock', async () => {
+    serve(onboardingInsurance);
+    server.use(
+      http.get('http://localhost:3000/me/documents', () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['legalName', 'membershipCard'],
+        }),
+      ),
+    );
+    await renderPage();
+    const banner = (
+      await screen.findByText('A few details are missing')
+    ).closest('[role="status"]') as HTMLElement;
+    expect(banner).toHaveTextContent(
+      'To finish onboarding, we still need your legal name and a membership card.',
+    );
+    expect(
+      within(banner).getByRole('link', { name: 'Edit profile' }),
+    ).toHaveAttribute('href', '/profile/edit');
+  });
+
+  it('says safety documents are on their way when none were sent yet', async () => {
+    serve(onboardingInsurance);
+    server.use(
+      http.get('http://localhost:3000/me/documents', () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['documents'],
+        }),
+      ),
+    );
+    await renderPage();
+    expect(
+      await screen.findByText(
+        'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('A few details are missing'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the missing basics in Chinese', async () => {
+    serve(onboardingInsurance);
+    server.use(
+      http.get('http://localhost:3000/me/documents', () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['dateOfBirth'],
+        }),
+      ),
+    );
+    await renderPage({ locale: 'zh-CN' });
+    expect(
+      await screen.findByText('完成入职资料前，我们还需要出生日期。'),
+    ).toBeInTheDocument();
   });
 
   it('asks an approved instructor to finish onboarding and links to it', async () => {
@@ -915,7 +987,7 @@ describe('InsurancePage draft editing', () => {
     ).toBeDisabled();
   });
 
-  it('copies each waiver link once per request with a toast', async () => {
+  it('copies each personal waiver link once per request with a toast', async () => {
     serve();
     const { user } = await renderPage({ route: '/insurance/new' });
     await addLesson(user, { students: [['A', true]] });
@@ -923,18 +995,38 @@ describe('InsurancePage draft editing', () => {
     expect(
       screen.getAllByRole('button', { name: 'Copy the Chinese waiver link' }),
     ).toHaveLength(1);
-    await user.click(
-      screen.getByRole('button', { name: 'Copy the Chinese waiver link' }),
-    );
-    expect(await navigator.clipboard.readText()).toBe(
-      'https://ssnow.club/pages/waiver',
-    );
+    const zh = `https://sign.ssnow.club/w/waiver?lang=zh&i=${MOCK_WAIVER_CODE}`;
+    const copyZh = screen.getByRole('button', {
+      name: 'Copy the Chinese waiver link',
+    });
+    await waitFor(() => expect(copyZh).toBeEnabled());
+    await user.click(copyZh);
+    expect(await navigator.clipboard.readText()).toBe(zh);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Copied the Chinese waiver link: https://ssnow.club/pages/waiver',
+      `Copied the Chinese waiver link: ${zh}`,
     );
     await user.click(
       screen.getByRole('button', { name: 'Copy the English waiver link' }),
     );
+    expect(await navigator.clipboard.readText()).toBe(
+      `https://sign.ssnow.club/w/waiver?lang=en&i=${MOCK_WAIVER_CODE}`,
+    );
+  });
+
+  it('copies the club waiver link when the personal link cannot be loaded', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/me/students/waiver-link`, () =>
+        HttpResponse.json({ message: 'boom' }, { status: 500 }),
+      ),
+    );
+    const { user } = await renderPage({ route: '/insurance/new' });
+    await addLesson(user, { students: [['A', true]] });
+    const copyEn = screen.getByRole('button', {
+      name: 'Copy the English waiver link',
+    });
+    await waitFor(() => expect(copyEn).toBeEnabled());
+    await user.click(copyEn);
     expect(await navigator.clipboard.readText()).toBe(
       'https://ssnow.club/en/pages/waiver',
     );

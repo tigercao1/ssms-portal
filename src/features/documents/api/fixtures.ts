@@ -172,6 +172,7 @@ export function toSummary(t: Template): TemplateSummary {
     required: t.required,
     status: t.status,
     assignTo: t.assignTo,
+    ...(t.assignGroup && { assignGroup: t.assignGroup }),
     season: t.season,
     publishedAt: t.publishedAt,
     hasCompletedAssignments: t.hasCompletedAssignments,

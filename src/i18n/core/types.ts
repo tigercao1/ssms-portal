@@ -76,6 +76,11 @@ export interface Messages {
     rateLimited: string;
     resendIn: string;
     resendInMinutes: string;
+    instructorTypeLegend: string;
+    typeAffiliated: string;
+    typeAffiliatedHint: string;
+    typeNonAffiliated: string;
+    typeNonAffiliatedHint: string;
   };
   activation: {
     verifyingTitle: string;
@@ -221,6 +226,11 @@ export interface Messages {
     slotUploadPhoto: string;
     slotReplacePhoto: string;
     slotRemovePhoto: string;
+    pendingBannerBasic: string;
+    inactiveBannerBasic: string;
+    basicsSection: string;
+    certsHintBasic: string;
+    membershipCards: string;
   };
   goLive: {
     livePill: string;
@@ -284,6 +294,7 @@ export interface Messages {
     preferredLanguageHint: string;
     account: string;
     signedInAs: string;
+    preferredLanguageHintBasic: string;
   };
   employmentLetter: {
     title: string;
@@ -389,6 +400,21 @@ export interface Messages {
     editingName: string;
     displayOrder: string;
     displayOrderInvalid: string;
+    colType: string;
+    typeAffiliated: string;
+    typeNonAffiliated: string;
+    typeSection: string;
+    typeAffiliatedHint: string;
+    typeNonAffiliatedHint: string;
+    typeToNonAffiliated: string;
+    typeToAffiliated: string;
+    typeToNonAffiliatedConfirm: string;
+    typeToAffiliatedConfirm: string;
+    typeUpcomingClassesOne: string;
+    typeUpcomingClassesMany: string;
+    takeOfflineConfirmBasic: string;
+    putOnlineConfirmBasic: string;
+    stageOnboardingComplete: string;
   };
   instructorExport: {
     open: string;
@@ -944,8 +970,11 @@ export interface Messages {
     templateStatusDraft: string;
     templateStatusLive: string;
     templateStatusRetired: string;
-    audienceAll: string;
+    audienceEveryone: string;
+    audienceAffiliated: string;
+    audienceNonAffiliated: string;
     audienceSelected: string;
+    audienceCurrent: string;
     audienceAllDetail: string;
     audienceAllDetailRead: string;
     audienceSelectedDetail: string;
@@ -961,9 +990,9 @@ export interface Messages {
     publishTitle: string;
     publishIntro: string;
     publishWho: string;
-    publishAllLabel: string;
-    publishAllHint: string;
-    publishSelectedLabel: string;
+    publishEveryoneHint: string;
+    publishAffiliatedHint: string;
+    publishNonAffiliatedHint: string;
     publishSelectedHint: string;
     publishAssignsNow: string;
     publishApprovedCount: string;
@@ -978,9 +1007,10 @@ export interface Messages {
     changeAudienceTitle: string;
     changeAudienceFromTo: string;
     changeAudienceAllLater: string;
+    changeAudienceGroupRemoves: string;
     changeAudienceSelectedEffect: string;
     changeAudienceAndEmail: string;
-    changedToAll: string;
+    changedToGroup: string;
     changedToSelected: string;
     delete: string;
     deleteFor: string;
@@ -1318,6 +1348,18 @@ export interface Messages {
     needsResign: string;
     capped: string;
     loadFailed: string;
+    onboardingTitle: string;
+    onboardingBody: string;
+    onboardingOpen: string;
+    emptyHint: string;
+    emptyHintNoLink: string;
+    waiverLinkHint: string;
+    waiverLinkFailed: string;
+    copyZh: string;
+    copyEn: string;
+    copiedZh: string;
+    copiedEn: string;
+    copyFailed: string;
   };
   waiver: {
     signed: string;
@@ -1920,6 +1962,15 @@ export interface Messages {
     rejectedBody: string;
     deactivatedTitle: string;
     deactivatedBody: string;
+    missingBasicsTitle: string;
+    missingBasicsBody: string;
+    basicLegalName: string;
+    basicDateOfBirth: string;
+    basicMembershipCard: string;
+    deactivatedBodyBasic: string;
+    documentsComingTitle: string;
+    documentsComingBody: string;
+    documentsComingBodyElsewhere: string;
   };
   signer: {
     signatureTitle: string;

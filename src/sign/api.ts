@@ -65,6 +65,7 @@ export interface SignCompletion {
   answers: Record<string, string | boolean>;
   signatures: Record<string, string>;
   consent: true;
+  instructorCode?: string;
 }
 
 export interface SignCompletionResult {
@@ -179,7 +180,7 @@ export async function fetchPdfBytes(
   return new Uint8Array(await res.arrayBuffer());
 }
 
-export function completeSignForm(
+function postCompletion(
   slug: string,
   body: SignCompletion,
 ): Promise<SignCompletionResult> {
@@ -191,4 +192,28 @@ export function completeSignForm(
       body: JSON.stringify(body),
     },
   );
+}
+
+function rejectedInstructorCode(error: unknown): boolean {
+  return (
+    error instanceof SignApiError &&
+    error.status === 400 &&
+    error.reasons.some((reason) =>
+      reason.includes('instructorCode should not exist'),
+    )
+  );
+}
+
+export async function completeSignForm(
+  slug: string,
+  body: SignCompletion,
+): Promise<SignCompletionResult> {
+  const { instructorCode, ...withoutCode } = body;
+  if (instructorCode === undefined) return postCompletion(slug, body);
+  try {
+    return await postCompletion(slug, body);
+  } catch (error) {
+    if (!rejectedInstructorCode(error)) throw error;
+    return postCompletion(slug, withoutCode);
+  }
 }

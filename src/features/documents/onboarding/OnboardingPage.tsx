@@ -22,9 +22,14 @@ import {
   isItemInReview,
   useMyChecklist,
 } from './queries';
-import { LockedBanner, LockedEmpty, LockedPreviewList } from './Locked';
+import {
+  LockedBanner,
+  LockedEmpty,
+  LockedPreviewList,
+  MissingBasicsBanner,
+} from './Locked';
 
-const CERT_TONE: Record<CertState, PillTone> = {
+export const CERT_TONE: Record<CertState, PillTone> = {
   missing: 'muted',
   pending: 'warn',
   valid: 'done',
@@ -257,12 +262,17 @@ export function OnboardingPage() {
         <h1 className="text-3xl">{t.onboarding.title}</h1>
         {data.lockReason === 'rejected' || data.lockReason === 'deactivated' ? (
           <LockedBanner reason={data.lockReason} />
-        ) : data.items.length === 0 ? (
-          <LockedEmpty />
         ) : (
           <>
-            <LockedBanner reason="pending_approval" />
-            <LockedPreviewList items={data.items} />
+            <MissingBasicsBanner missing={data.missingBasics} />
+            {data.items.length === 0 ? (
+              <LockedEmpty />
+            ) : (
+              <>
+                <LockedBanner reason="pending_approval" />
+                <LockedPreviewList items={data.items} />
+              </>
+            )}
           </>
         )}
       </div>
@@ -278,9 +288,10 @@ export function OnboardingPage() {
   const certs = items.filter(
     (i): i is CertificationChecklistItem => i.type === 'certification',
   );
-  const counts = checklistProgress(items);
+  const counts = checklistProgress(items, data.missingBasics);
   const { done, total } = counts;
   const progress = progressText(counts, t);
+  const basicsMissing = (data.missingBasics?.length ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -290,15 +301,16 @@ export function OnboardingPage() {
           : t.onboarding.title}
       </h1>
       {notice && <Banner tone="approved">{notice}</Banner>}
+      <MissingBasicsBanner missing={data.missingBasics} />
       <Card className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium text-navy">{progress}</p>
           <ProgressBar progress={counts} label={progress} />
-          {total > 0 && done === total && (
+          {total > 0 && done === total && !basicsMissing && (
             <p className="text-sm text-slate">{t.onboarding.allDone}</p>
           )}
         </div>
-        {items.length === 0 && (
+        {items.length === 0 && !basicsMissing && (
           <p className="text-sm text-slate">{t.onboarding.empty}</p>
         )}
         {reads.length > 0 && (

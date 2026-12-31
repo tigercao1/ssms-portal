@@ -10,6 +10,8 @@ import {
   type InstructorStage,
 } from '@/components';
 import { useAdminInstructorPage, useAdminStageCounts } from './api';
+import { InstructorTypeBadge } from './InstructorTypeBadge';
+import { isNonAffiliated } from '@/lib/instructorType';
 
 const DASHBOARD_STAGES: readonly InstructorStage[] = [
   'pending',
@@ -102,7 +104,7 @@ export function AdminDashboard() {
               <Link
                 key={row.id}
                 to={`/admin/instructors/${row.id}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-sunken"
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-sunken"
               >
                 <span data-private className="font-medium text-navy">
                   {localizeField(
@@ -111,7 +113,12 @@ export function AdminDashboard() {
                     locale,
                   ) || row.email}
                 </span>
-                <StagePill stage="pending" />
+                <span className="flex items-center gap-2">
+                  {isNonAffiliated(row) && (
+                    <InstructorTypeBadge instructorType={row.instructorType} />
+                  )}
+                  <StagePill stage="pending" />
+                </span>
               </Link>
             ))}
           </Card>

@@ -12,7 +12,11 @@ import { useLocale, useT } from '@/i18n/core/I18nProvider';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Chip } from '../admin/badges';
-import { LockedBanner, lockReasonOf } from '../onboarding/Locked';
+import {
+  LockedBanner,
+  lockReasonOf,
+  OnboardingIncompleteLocked,
+} from '../onboarding/Locked';
 import {
   SEARCH_QUERY_MAX,
   STUDENT_LOOKUP_LIMIT,
@@ -21,6 +25,8 @@ import {
   type StudentSignature,
 } from './api';
 import { formatSignedDate } from './format';
+import { WaiverLinkCard } from './WaiverLinkCard';
+import { useMyWaiverLink } from './waiverLink';
 
 export function MyStudentsPage() {
   const t = useT();
@@ -28,9 +34,15 @@ export function MyStudentsPage() {
   const [draft, setDraft] = useState('');
   const q = useDebounced(draft.trim());
   const students = useMyStudentSignatures(q);
+  const link = useMyWaiverLink();
   const lockReason = lockReasonOf(students.error);
   const noProfile =
     students.error instanceof ApiError && students.error.status === 404;
+  const onboardingIncomplete =
+    students.error instanceof ApiError &&
+    students.error.status === 403 &&
+    (students.error.body as { reason?: unknown } | undefined)?.reason ===
+      'onboarding_incomplete';
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,10 +50,17 @@ export function MyStudentsPage() {
         <h1 className="text-3xl">{s.title}</h1>
         <p className="text-slate">{s.intro}</p>
       </div>
-      {lockReason || noProfile ? (
+      {onboardingIncomplete ? (
+        <OnboardingIncompleteLocked
+          title={s.onboardingTitle}
+          body={s.onboardingBody}
+          linkLabel={s.onboardingOpen}
+        />
+      ) : lockReason || noProfile ? (
         <LockedBanner reason={lockReason ?? 'pending_approval'} />
       ) : (
         <>
+          <WaiverLinkCard />
           <Card className="p-4 sm:p-6">
             <form role="search" onSubmit={(e: FormEvent) => e.preventDefault()}>
               <Field label={s.searchLabel}>
@@ -75,7 +94,9 @@ export function MyStudentsPage() {
               </Button>
             </Card>
           ) : students.data.length === 0 ? (
-            <EmptyState title={q ? s.noMatches.replace('{q}', q) : s.empty} />
+            <EmptyState title={q ? s.noMatches.replace('{q}', q) : s.empty}>
+              {q ? undefined : link.data ? s.emptyHint : s.emptyHintNoLink}
+            </EmptyState>
           ) : (
             <StudentList
               rows={students.data}

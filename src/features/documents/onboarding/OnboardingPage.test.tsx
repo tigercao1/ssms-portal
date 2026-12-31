@@ -104,6 +104,106 @@ describe('OnboardingPage', () => {
     ).toHaveAttribute('href', '/onboarding/asg-waiver');
   });
 
+  it('names the missing basics and does not call the checklist done', async () => {
+    state.meCerts = [{ org: 'csia', track: 'carving', level: 1 }];
+    state.assignments = [];
+    state.meMissingBasics = ['legalName', 'dateOfBirth'];
+    renderWithProviders(<OnboardingPage />);
+    const banner = (
+      await screen.findByText('A few details are missing')
+    ).closest('[role="status"]') as HTMLElement;
+    expect(banner).toHaveTextContent(
+      'To finish onboarding, we still need your legal name and your date of birth.',
+    );
+    expect(
+      within(banner).getByRole('link', { name: 'Edit profile' }),
+    ).toHaveAttribute('href', '/profile/edit');
+    expect(
+      screen.queryByText('All required items are done.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', '3 of 4 done'],
+    ['zh-CN', '已完成 3 / 4'],
+  ])(
+    'counts a missing basic as not done in the %s header',
+    async (locale, header) => {
+      localStorage.setItem('ssms.locale', locale);
+      state.assignments = state.assignments.filter(
+        (a) => a.status === 'completed',
+      );
+      state.certUploads = [
+        fakeCertUpload({ reviewStatus: 'approved', validUntil: '2027-12-31' }),
+      ];
+      state.meCerts = [{ org: 'csia', track: 'regular', level: 3 }];
+      state.meMissingBasics = ['dateOfBirth'];
+      renderWithProviders(<OnboardingPage />);
+      expect(await screen.findByText(header)).toBeInTheDocument();
+      const bar = screen.getByRole('progressbar', { name: header });
+      expect(bar).toHaveAttribute('aria-valuenow', '3');
+      expect(bar).toHaveAttribute('aria-valuemax', '4');
+      expect(
+        screen.queryByText('All required items are done.'),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('names a missing membership card while the profile is in review', async () => {
+    state.meApprovalStatus = 'pending';
+    state.meMissingBasics = ['membershipCard'];
+    renderWithProviders(<OnboardingPage />);
+    expect(
+      await screen.findByText(
+        'To finish onboarding, we still need a membership card.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Your profile is being reviewed'),
+    ).toBeInTheDocument();
+  });
+
+  it('says documents will appear here once sent, with nothing to do for now', async () => {
+    state.meCerts = [{ org: 'csia', track: 'carving', level: 1 }];
+    state.assignments = [];
+    state.meMissingBasics = ['documents'];
+    renderWithProviders(<OnboardingPage />);
+    expect(
+      await screen.findByText('Your documents are on the way'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your safety documents will appear here once they are sent to you. Nothing is needed from you for now.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('A few details are missing'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('All required items are done.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says documents are on the way in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    state.assignments = [];
+    state.meMissingBasics = ['documents'];
+    renderWithProviders(<OnboardingPage />);
+    expect(
+      await screen.findByText(
+        '安全文件发给您后会显示在这里，目前无需您做任何事。',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no basics banner for our instructors', async () => {
+    renderWithProviders(<OnboardingPage />);
+    await screen.findByText('Membership cards');
+    expect(
+      screen.queryByText('A few details are missing'),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows every certification state with the right action', async () => {
     renderWithProviders(<OnboardingPage />);
     await screen.findByText('Membership cards');
@@ -387,6 +487,22 @@ describe('OnboardingCard', () => {
     renderWithProviders(<OnboardingCard />);
     expect(await screen.findByText('All done')).toBeInTheDocument();
   });
+
+  it.each([
+    ['en', '1 of 2 done'],
+    ['zh-CN', '已完成 1 / 2'],
+  ])(
+    'does not say all done while a basic is missing, in %s',
+    async (locale, progress) => {
+      localStorage.setItem('ssms.locale', locale);
+      state.meCerts = [{ org: 'csia', track: 'carving', level: 1 }];
+      state.assignments = [];
+      state.meMissingBasics = ['legalName'];
+      renderWithProviders(<OnboardingCard />);
+      expect(await screen.findByText(progress)).toBeInTheDocument();
+      expect(screen.queryByText('All done')).not.toBeInTheDocument();
+    },
+  );
 
   it('renders nothing without items', async () => {
     server.use(

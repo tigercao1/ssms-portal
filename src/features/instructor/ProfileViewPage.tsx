@@ -3,22 +3,35 @@ import { useT } from '@/i18n/core/I18nProvider';
 import { Banner, Button, Card, Spinner, StatusPill } from '@/components';
 import { useMyGoLive, useMyProfile } from './api';
 import { GoLiveBanner, LivePill } from './goLive';
-import { ProfileSummary } from './ProfileSummary';
+import { BasicProfileSummary, ProfileSummary } from './ProfileSummary';
 import { PreferredLanguageCard } from './PreferredLanguageCard';
 import { CalendarStatusCard } from './CalendarStatusCard';
 import { EmploymentLetterCard } from './EmploymentLetterCard';
 import { EarningsStatementsCard } from './EarningsStatementsCard';
 import { OnboardingCard } from '@/features/documents/onboarding/OnboardingCard';
+import { isNonAffiliated } from '@/lib/instructorType';
 import type { InstructorProfile } from '@/lib/types';
 
 function statusBanner(profile: InstructorProfile, t: ReturnType<typeof useT>) {
+  const basic = isNonAffiliated(profile);
   if (profile.approvalStatus === 'approved' && !profile.isActive)
-    return <Banner tone="info">{t.profile.inactiveBanner}</Banner>;
+    return (
+      <Banner tone="info">
+        {basic ? t.profile.inactiveBannerBasic : t.profile.inactiveBanner}
+      </Banner>
+    );
   switch (profile.approvalStatus) {
     case 'rejected':
       return <Banner tone="rejected">{t.profile.rejectedBanner}</Banner>;
-    default:
+    case 'approved':
+      if (basic) return null;
       return <Banner tone="pending">{t.profile.pendingBanner}</Banner>;
+    default:
+      return (
+        <Banner tone="pending">
+          {basic ? t.profile.pendingBannerBasic : t.profile.pendingBanner}
+        </Banner>
+      );
   }
 }
 
@@ -26,10 +39,14 @@ function statusBanner(profile: InstructorProfile, t: ReturnType<typeof useT>) {
 export function ProfileViewPage() {
   const t = useT();
   const { data: profile, isLoading, isError } = useMyProfile();
+  const basic = isNonAffiliated(profile);
   const goLiveEnabled = Boolean(
-    profile && profile.approvalStatus === 'approved' && profile.isActive,
+    profile &&
+    !basic &&
+    profile.approvalStatus === 'approved' &&
+    profile.isActive,
   );
-  const goLive = useMyGoLive(Boolean(profile));
+  const goLive = useMyGoLive(Boolean(profile) && !basic);
   const readiness = goLiveEnabled ? goLive.data : undefined;
 
   if (isLoading)
@@ -66,15 +83,24 @@ export function ProfileViewPage() {
       {goLiveEnabled
         ? readiness && <GoLiveBanner readiness={readiness} />
         : statusBanner(profile, t)}
-      <OnboardingCard readiness={readiness} />
-      <EmploymentLetterCard />
-      <EarningsStatementsCard />
-      <PreferredLanguageCard profile={profile} />
-      <CalendarStatusCard enabled={profile.approvalStatus === 'approved'} />
-      <ProfileSummary
-        profile={profile}
-        certStatuses={goLive.data?.certifications}
-      />
+      <OnboardingCard readiness={readiness} nonAffiliated={basic} />
+      {basic ? (
+        <>
+          <PreferredLanguageCard profile={profile} />
+          <BasicProfileSummary profile={profile} />
+        </>
+      ) : (
+        <>
+          <EmploymentLetterCard />
+          <EarningsStatementsCard />
+          <PreferredLanguageCard profile={profile} />
+          <CalendarStatusCard enabled={profile.approvalStatus === 'approved'} />
+          <ProfileSummary
+            profile={profile}
+            certStatuses={goLive.data?.certifications}
+          />
+        </>
+      )}
     </div>
   );
 }

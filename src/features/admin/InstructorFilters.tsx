@@ -12,12 +12,15 @@ import { Popover } from '@/components/Popover';
 import { useT } from '@/i18n/core/I18nProvider';
 import type { Messages } from '@/i18n/core/types';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { INSTRUCTOR_TYPES, type InstructorType } from '@/lib/types';
+import { instructorTypeLabel } from './InstructorTypeBadge';
 
 export const FILTER_POPOVER_QUERY = '(min-width: 640px)';
 
 export interface InstructorFilterState {
   stages: InstructorStage[];
   calendar?: boolean;
+  type?: InstructorType;
 }
 
 export const NO_FILTERS: InstructorFilterState = { stages: [] };
@@ -35,11 +38,16 @@ export function filtersFrom(params: URLSearchParams): InstructorFilterState {
   return {
     stages: INSTRUCTOR_STAGES.filter((stage) => requested.includes(stage)),
     calendar: booleanFrom(params, 'calendar'),
+    type: INSTRUCTOR_TYPES.find((type) => type === params.get('type')),
   };
 }
 
 export function filterCount(filters: InstructorFilterState): number {
-  return filters.stages.length + (filters.calendar === undefined ? 0 : 1);
+  return (
+    filters.stages.length +
+    (filters.calendar === undefined ? 0 : 1) +
+    (filters.type === undefined ? 0 : 1)
+  );
 }
 
 function toggled<T>(current: T | undefined, option: T): T | undefined {
@@ -133,6 +141,19 @@ function FilterPanel({
             }
           >
             {calendarLabel(option, t)}
+          </FilterCheckbox>
+        ))}
+      </FilterGroup>
+      <FilterGroup legend={t.admin.colType}>
+        {INSTRUCTOR_TYPES.map((type) => (
+          <FilterCheckbox
+            key={type}
+            checked={value.type === type}
+            onChange={() =>
+              onChange({ ...value, type: toggled(value.type, type) })
+            }
+          >
+            {instructorTypeLabel(type, t)}
           </FilterCheckbox>
         ))}
       </FilterGroup>
@@ -270,6 +291,24 @@ export function AppliedFilterChips({
               t,
             ),
             remove: () => onChange({ ...value, calendar: undefined }),
+          },
+        ]),
+    ...(value.type === undefined
+      ? []
+      : [
+          {
+            key: 'type',
+            label: chipText(
+              t.admin.colType,
+              instructorTypeLabel(value.type, t),
+              t,
+            ),
+            pill: chipText(
+              t.admin.colType,
+              instructorTypeLabel(value.type, t),
+              t,
+            ),
+            remove: () => onChange({ ...value, type: undefined }),
           },
         ]),
   ];

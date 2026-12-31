@@ -172,6 +172,65 @@ describe('MyStudentsPage', () => {
     ).toBeVisible();
   });
 
+  it('shows the onboarding lock with what is missing until onboarding is complete', async () => {
+    server.use(
+      http.get(`${API}/me/students/signatures`, () =>
+        HttpResponse.json(
+          { message: 'Finish onboarding', reason: 'onboarding_incomplete' },
+          { status: 403 },
+        ),
+      ),
+      http.get(`${API}/me/documents`, () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['dateOfBirth'],
+        }),
+      ),
+    );
+    renderWithProviders(<MyStudentsPage />);
+    expect(
+      await screen.findByText(
+        'Finish onboarding to see your students and waivers',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Go to onboarding' }),
+    ).toHaveAttribute('href', '/onboarding');
+    expect(
+      await screen.findByText(
+        'To finish onboarding, we still need your date of birth.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('shows the onboarding lock in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    server.use(
+      http.get(`${API}/me/students/signatures`, () =>
+        HttpResponse.json({ reason: 'onboarding_incomplete' }, { status: 403 }),
+      ),
+      http.get(`${API}/me/documents`, () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: [],
+        }),
+      ),
+    );
+    renderWithProviders(<MyStudentsPage />);
+    expect(
+      await screen.findByText('完成入职资料后即可查看学员与免责声明'),
+    ).toBeVisible();
+  });
+
   it('offers a retry when loading fails', async () => {
     const user = userEvent.setup();
     server.use(
@@ -200,5 +259,121 @@ describe('MyStudentsPage', () => {
     expect(
       screen.getByRole('heading', { name: '我的学员与免责声明' }),
     ).toBeInTheDocument();
+  });
+
+  describe('personal waiver link', () => {
+    it('copies the Chinese and English links with the code and says what they do', async () => {
+      const user = userEvent.setup();
+      setup();
+      expect(
+        await screen.findByText(
+          'Your own waiver link: students who sign through it show up in this list.',
+        ),
+      ).toBeVisible();
+      const zh = screen.getByRole('button', {
+        name: 'Copy your Chinese waiver link',
+      });
+      await waitFor(() => expect(zh).toBeEnabled());
+      await user.click(zh);
+      expect(await navigator.clipboard.readText()).toBe(
+        'https://sign.ssnow.club/w/waiver?lang=zh&i=abcdefghjk23',
+      );
+      expect(screen.getByText('Copied the Chinese link')).toBeVisible();
+      await user.click(
+        screen.getByRole('button', { name: 'Copy your English waiver link' }),
+      );
+      expect(await navigator.clipboard.readText()).toBe(
+        'https://sign.ssnow.club/w/waiver?lang=en&i=abcdefghjk23',
+      );
+      expect(screen.getByText('Copied the English link')).toBeVisible();
+    });
+
+    it('points the empty state to the waiver link', async () => {
+      setup({ students: [] });
+      expect(
+        await screen.findByText(
+          'Copy your waiver link above and send it to your students. They show up here once they sign.',
+        ),
+      ).toBeVisible();
+    });
+
+    it.each([
+      [
+        'en',
+        'Students who sign the waiver through your personal link show up here.',
+      ],
+      ['zh-CN', '学员通过你的专属免责声明链接签署后会出现在这里。'],
+    ])(
+      'does not point to a link above when the link cannot load, in %s',
+      async (locale, hint) => {
+        localStorage.setItem('ssms.locale', locale);
+        setup({ students: [], waiverLinkFails: true });
+        expect(await screen.findByText(hint)).toBeVisible();
+        expect(screen.queryByText(/above|上方/)).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /waiver link|免责声明链接/ }),
+        ).toBeNull();
+      },
+    );
+
+    it('leaves the hint out of an empty search result', async () => {
+      const user = userEvent.setup();
+      setup();
+      await screen.findByRole('list', { name: 'Students' });
+      await user.type(
+        screen.getByRole('searchbox', { name: 'Search by name' }),
+        'zzz',
+      );
+      await screen.findByRole('heading', { name: 'No students match “zzz”' });
+      expect(
+        screen.queryByText(/Copy your waiver link above/),
+      ).not.toBeInTheDocument();
+    });
+
+    it('hides the link while onboarding is not finished', async () => {
+      setup({ waiverCode: null });
+      await screen.findByRole('list', { name: 'Students' });
+      await waitFor(() => expect(state.waiverLinkRequests).toBe(1));
+      await waitFor(() =>
+        expect(screen.queryByText(/Your own waiver link/)).toBeNull(),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Copy your Chinese waiver link' }),
+      ).toBeNull();
+    });
+
+    it('hides the link with the rest of the page when locked', async () => {
+      setup({ meStatus: 'pending' });
+      await screen.findByText('Your profile is being reviewed');
+      expect(screen.queryByText(/Your own waiver link/)).toBeNull();
+    });
+
+    it('offers a retry when the link cannot be loaded', async () => {
+      const user = userEvent.setup();
+      setup({ waiverLinkFails: true });
+      expect(
+        await screen.findByText('Could not load your waiver link.'),
+      ).toBeVisible();
+      state.waiverLinkFails = false;
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(
+        await screen.findByRole('button', {
+          name: 'Copy your Chinese waiver link',
+        }),
+      ).toBeEnabled();
+    });
+
+    it('shows the link text in Chinese', async () => {
+      localStorage.setItem('ssms.locale', 'zh-CN');
+      setup();
+      expect(
+        await screen.findByText(
+          '你的专属免责声明链接：学员通过它签署后会出现在此列表中。',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: '复制你的中文免责声明链接' }),
+      ).toBeInTheDocument();
+    });
   });
 });

@@ -8,17 +8,29 @@ import type { MyChecklist } from '../api';
 import { ProgressBar, progressText } from './ProgressBar';
 import { StatePill, type PillTone } from './StatePill';
 import { checklistProgress, useMyChecklist } from './queries';
-import { LockIcon, lockText } from './Locked';
+import { LockIcon, lockText, missingBasicsFields } from './Locked';
 
-function LockedOnboardingCard({ checklist }: { checklist: MyChecklist }) {
+function LockedOnboardingCard({
+  checklist,
+  nonAffiliated,
+}: {
+  checklist: MyChecklist;
+  nonAffiliated: boolean;
+}) {
   const t = useT();
+  const { locale } = useLocale();
   const closed =
     checklist.lockReason === 'rejected' ||
     checklist.lockReason === 'deactivated';
+  const basicsGaps = closed
+    ? null
+    : missingBasicsFields(checklist.missingBasics, t, locale);
   const total = closed ? 0 : checklist.items.length;
   const docs = checklist.items.filter((i) => i.type === 'document').length;
   const [closedTitle, closedBody] =
-    closed && checklist.lockReason ? lockText(checklist.lockReason, t) : [];
+    closed && checklist.lockReason
+      ? lockText(checklist.lockReason, t, nonAffiliated)
+      : [];
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-dashed border-grey bg-sunken p-5">
       <div className="flex items-center gap-3">
@@ -42,6 +54,17 @@ function LockedOnboardingCard({ checklist }: { checklist: MyChecklist }) {
           {t.onboarding.cardLockedBody
             .replace('{docs}', String(docs))
             .replace('{certs}', String(total - docs))}
+        </p>
+      )}
+      {basicsGaps && (
+        <p className="text-sm text-slate">
+          {t.onboarding.cardProfileGaps.replace('{fields}', basicsGaps)}{' '}
+          <Link
+            to="/profile/edit"
+            className={`${LINK_CLASS} whitespace-nowrap`}
+          >
+            {t.profile.editProfile}
+          </Link>
         </p>
       )}
     </section>
@@ -87,25 +110,37 @@ const LINK_CLASS =
   'self-start text-sm font-medium text-navy underline underline-offset-4 hover:text-red';
 
 /** Profile-page summary of the onboarding checklist and go-live status, or its locked preview. */
-export function OnboardingCard({ readiness }: { readiness?: GoLiveReadiness }) {
+export function OnboardingCard({
+  readiness,
+  nonAffiliated = false,
+}: {
+  readiness?: GoLiveReadiness;
+  nonAffiliated?: boolean;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const { data } = useMyChecklist();
   if (!data) return null;
-  if (data.locked) return <LockedOnboardingCard checklist={data} />;
+  if (data.locked)
+    return (
+      <LockedOnboardingCard checklist={data} nonAffiliated={nonAffiliated} />
+    );
   const empty = data.items.length === 0;
-  if (empty && !readiness) return null;
-  const counts = checklistProgress(data.items);
+  const basicsGaps = missingBasicsFields(data.missingBasics, t, locale);
+  const awaitingDocuments = data.missingBasics?.includes('documents') ?? false;
+  if (empty && !readiness && !basicsGaps && !awaitingDocuments) return null;
+  const counts = checklistProgress(data.items, data.missingBasics);
   const progress = progressText(counts, t);
   const toDoBody = empty
     ? t.onboarding.cardEmptyToDoBody
     : t.onboarding.cardToDoBody.replace('{progress}', progress);
   const status = readiness && cardStatus(readiness, toDoBody, t);
-  const profileGaps =
-    readiness &&
-    profileGapsText(readiness.missing, t, locale, {
-      includeCertification: empty,
-    });
+  const profileGaps = basicsGaps
+    ? t.onboarding.cardProfileGaps.replace('{fields}', basicsGaps)
+    : readiness &&
+      profileGapsText(readiness.missing, t, locale, {
+        includeCertification: empty,
+      });
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -113,14 +148,22 @@ export function OnboardingCard({ readiness }: { readiness?: GoLiveReadiness }) {
         {status ? (
           <StatePill tone={status.tone} label={status.pill} />
         ) : (
-          <span className="text-sm font-medium text-navy">
-            {counts.done === counts.total ? t.onboarding.cardAllDone : progress}
-          </span>
+          !empty && (
+            <span className="text-sm font-medium text-navy">
+              {counts.done === counts.total && !basicsGaps && !awaitingDocuments
+                ? t.onboarding.cardAllDone
+                : progress}
+            </span>
+          )
         )}
       </div>
       {!empty && <ProgressBar progress={counts} label={progress} />}
       <p className="text-sm text-slate">
-        {status ? status.body : t.onboarding.cardBody}
+        {status
+          ? status.body
+          : awaitingDocuments
+            ? t.onboarding.documentsComingBodyElsewhere
+            : t.onboarding.cardBody}
       </p>
       {profileGaps && (
         <p className="text-sm text-slate">

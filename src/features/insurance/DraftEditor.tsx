@@ -19,9 +19,7 @@ import { PriceLabel, useInsuranceText } from './LessonTree';
 import type { LessonPrice } from './money';
 import { fill } from './money';
 import type { Locale } from '@/i18n/core/types';
-
-export const WAIVER_URL_ZH = 'https://ssnow.club/pages/waiver';
-export const WAIVER_URL_EN = 'https://ssnow.club/en/pages/waiver';
+import { useWaiverUrls } from '@/features/documents/lookups/waiverLink';
 
 type Update = (recipe: (draft: InsuranceDraft) => InsuranceDraft) => void;
 
@@ -228,6 +226,7 @@ export function DraftEditor({
 function WaiverLinks({ onToast }: { onToast: (message: string) => void }) {
   const f = useInsuranceText();
   const s = f.s;
+  const urls = useWaiverUrls();
   async function copy(url: string, done: string) {
     try {
       await navigator.clipboard.writeText(url);
@@ -237,7 +236,7 @@ function WaiverLinks({ onToast }: { onToast: (message: string) => void }) {
     }
   }
   const mini =
-    'h-10 rounded-md border border-grey/60 bg-surface px-2.5 text-[12.5px] font-semibold text-navy hover:border-navy';
+    'h-10 rounded-md border border-grey/60 bg-surface px-2.5 text-[12.5px] font-semibold text-navy hover:border-navy disabled:opacity-50';
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md bg-status-approved/10 px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-[12.5px] text-ink">
@@ -249,7 +248,8 @@ function WaiverLinks({ onToast }: { onToast: (message: string) => void }) {
           className={mini}
           aria-label={s.copyZh}
           title={s.copyZh}
-          onClick={() => void copy(WAIVER_URL_ZH, s.copiedZh)}
+          disabled={!urls}
+          onClick={() => urls && void copy(urls.zh, s.copiedZh)}
         >
           ⧉ 中文
         </button>
@@ -258,7 +258,8 @@ function WaiverLinks({ onToast }: { onToast: (message: string) => void }) {
           className={mini}
           aria-label={s.copyEn}
           title={s.copyEn}
-          onClick={() => void copy(WAIVER_URL_EN, s.copiedEn)}
+          disabled={!urls}
+          onClick={() => urls && void copy(urls.en, s.copiedEn)}
         >
           ⧉ EN
         </button>

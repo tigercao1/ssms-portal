@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SignUpPage } from './SignUpPage';
 import { renderWithProviders } from '@/test/render';
@@ -48,7 +48,9 @@ describe('SignUpPage', () => {
       screen.getByLabelText(/Email/),
       screen.getByLabelText(/Password/),
     ];
-    const domOrder = Array.from(document.querySelectorAll('input'));
+    const domOrder = Array.from(
+      document.querySelectorAll('input:not([type="radio"])'),
+    );
     expect(domOrder).toEqual(inputs);
     expect(
       screen.getByRole('button', { name: 'Create account' }),
@@ -114,6 +116,80 @@ describe('SignUpPage', () => {
       screen.getByText('Enter your first and last name.'),
     ).toBeInTheDocument();
     expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it('asks how they work with us, defaulting to teaching for the school', () => {
+    renderWithProviders(<SignUpPage />, { route: '/signup' });
+    const group = screen.getByRole('group', {
+      name: 'How do you work with us?',
+    });
+    expect(
+      within(group).getByRole('radio', { name: /I teach for the school/ }),
+    ).toBeChecked();
+    expect(
+      within(group).getByRole('radio', {
+        name: /I only use the lesson insurance/,
+      }),
+    ).not.toBeChecked();
+    expect(
+      within(group).getByText(
+        "You don't teach for SSnow. You teach your own private lessons and insure them with our lesson insurance.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('sends instructor_type only for the non-affiliated choice', async () => {
+    renderWithProviders(<SignUpPage />, { route: '/signup' });
+    await userEvent.click(
+      screen.getByRole('radio', { name: /I only use the lesson insurance/ }),
+    );
+    await fillAndSubmit({ firstName: 'Jane', lastName: 'Doe' });
+
+    await screen.findByRole('heading', { name: 'Check your email' });
+    expect(auth.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: {
+            first_name: 'Jane',
+            last_name: 'Doe',
+            nickname: null,
+            instructor_type: 'non_affiliated',
+          },
+        }),
+      }),
+    );
+  });
+
+  it('sends no instructor_type after switching back to teaching for the school', async () => {
+    renderWithProviders(<SignUpPage />, { route: '/signup' });
+    await userEvent.click(
+      screen.getByRole('radio', { name: /I only use the lesson insurance/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('radio', { name: /I teach for the school/ }),
+    );
+    await fillAndSubmit({ firstName: 'Jane', lastName: 'Doe' });
+
+    await screen.findByRole('heading', { name: 'Check your email' });
+    expect(auth.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: { first_name: 'Jane', last_name: 'Doe', nickname: null },
+        }),
+      }),
+    );
+  });
+
+  it('shows the type choice in Chinese', () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    renderWithProviders(<SignUpPage />, { route: '/signup' });
+    expect(
+      screen.getByRole('group', { name: '您与我们的合作方式' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /我为本校授课/ })).toBeChecked();
+    expect(
+      screen.getByRole('radio', { name: /我只使用私课投保/ }),
+    ).not.toBeChecked();
   });
 
   it('renders the name labels in Chinese', () => {
