@@ -159,6 +159,8 @@ export function useAdminInstructorProfile(id: string) {
   return useQuery({
     queryKey: profileKey(id),
     queryFn: () => api<InstructorProfile>(`/admin/instructors/${id}/profile`),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
 }
 

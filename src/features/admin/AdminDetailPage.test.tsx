@@ -9,6 +9,7 @@ import {
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AdminDetailPage } from './AdminDetailPage';
 import { renderWithProviders } from '@/test/render';
@@ -505,6 +506,34 @@ describe('AdminDetailPage profile editor', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-05-01');
     expect(screen.getByDisplayValue('Edited by Jane.')).toBeInTheDocument();
+  });
+
+  it('loads newer data when the page is opened again with a warm cache', async () => {
+    const { editElsewhere } = serveRecord({}, 'instructor', richProfile);
+    function Reopen() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen((o) => !o)}>Toggle</button>
+          {open && <AdminDetailPage />}
+        </>
+      );
+    }
+    renderWithProviders(
+      <Routes>
+        <Route path="/admin/instructors/:id" element={<Reopen />} />
+      </Routes>,
+      { route: '/admin/instructors/inst-1', staleTime: 30_000 },
+    );
+    await screen.findByDisplayValue('Jane Snow');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    editElsewhere({ displayNameEn: 'Jane Elsewhere' });
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+
+    expect(
+      await screen.findByDisplayValue('Jane Elsewhere'),
+    ).toBeInTheDocument();
   });
 
   it('keeps what the admin typed when newer data arrives', async () => {
