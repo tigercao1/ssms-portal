@@ -1425,6 +1425,7 @@ export const zhCN: Messages = {
       '入职清单上所有必填文件完成、且会员卡审核通过后，即可查看我的学员与免责声明。',
     onboardingOpen: '前往入职资料',
     emptyHint: '复制上方的免责声明链接发给学员，学员签署后会出现在这里。',
+    emptyHintNoLink: '学员通过你的专属免责声明链接签署后会出现在这里。',
     waiverLinkHint: '你的专属免责声明链接：学员通过它签署后会出现在此列表中。',
     waiverLinkFailed: '无法加载你的免责声明链接。',
     copyZh: '复制你的中文免责声明链接',

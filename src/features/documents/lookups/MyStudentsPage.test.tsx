@@ -297,6 +297,25 @@ describe('MyStudentsPage', () => {
       ).toBeVisible();
     });
 
+    it.each([
+      [
+        'en',
+        'Students who sign the waiver through your personal link show up here.',
+      ],
+      ['zh-CN', '学员通过你的专属免责声明链接签署后会出现在这里。'],
+    ])(
+      'does not point to a link above when the link cannot load, in %s',
+      async (locale, hint) => {
+        localStorage.setItem('ssms.locale', locale);
+        setup({ students: [], waiverLinkFails: true });
+        expect(await screen.findByText(hint)).toBeVisible();
+        expect(screen.queryByText(/above|上方/)).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: /waiver link|免责声明链接/ }),
+        ).toBeNull();
+      },
+    );
+
     it('leaves the hint out of an empty search result', async () => {
       const user = userEvent.setup();
       setup();

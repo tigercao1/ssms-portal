@@ -1509,6 +1509,8 @@ export const en: Messages = {
     onboardingOpen: 'Go to onboarding',
     emptyHint:
       'Copy your waiver link above and send it to your students. They show up here once they sign.',
+    emptyHintNoLink:
+      'Students who sign the waiver through your personal link show up here.',
     waiverLinkHint:
       'Your own waiver link: students who sign through it show up in this list.',
     waiverLinkFailed: 'Could not load your waiver link.',

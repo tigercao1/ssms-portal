@@ -1352,6 +1352,7 @@ export interface Messages {
     onboardingBody: string;
     onboardingOpen: string;
     emptyHint: string;
+    emptyHintNoLink: string;
     waiverLinkHint: string;
     waiverLinkFailed: string;
     copyZh: string;
