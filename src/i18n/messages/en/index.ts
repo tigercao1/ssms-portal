@@ -1502,6 +1502,10 @@ export const en: Messages = {
     needsResign: 'Needs re-sign',
     capped: 'Showing the first {n} students. Search by name to find others.',
     loadFailed: 'Could not load your students.',
+    onboardingTitle: 'Finish onboarding to see your students and waivers',
+    onboardingBody:
+      'My students and waivers opens once every required document on your onboarding checklist is done and your membership cards are approved.',
+    onboardingOpen: 'Go to onboarding',
   },
   waiver: {
     signed: 'Waiver signed {date}',
@@ -2168,7 +2172,7 @@ export const en: Messages = {
     deactivatedBody:
       "You can't sign documents or upload membership cards while deactivated. Your past lessons and pay are still under Lessons & pay.",
     missingBasicsTitle: 'A few details are missing',
-    missingBasicsBody: 'To open lesson insurance, we still need {fields}.',
+    missingBasicsBody: 'To finish onboarding, we still need {fields}.',
     basicLegalName: 'your legal name',
     basicDateOfBirth: 'your date of birth',
     basicMembershipCard: 'a membership card',

@@ -88,7 +88,8 @@ export function AppShell() {
     {
       to: '/students',
       label: t.nav.myStudents,
-      locked: checklist.data?.locked ?? false,
+      ...onboardingLock,
+      locked: onboardingLock.locked || (checklist.data?.locked ?? false),
     },
     { to: '/settings', label: t.nav.settings },
   ];

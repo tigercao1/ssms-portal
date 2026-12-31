@@ -113,7 +113,7 @@ describe('OnboardingPage', () => {
       await screen.findByText('A few details are missing')
     ).closest('[role="status"]') as HTMLElement;
     expect(banner).toHaveTextContent(
-      'To open lesson insurance, we still need your legal name and your date of birth.',
+      'To finish onboarding, we still need your legal name and your date of birth.',
     );
     expect(
       within(banner).getByRole('link', { name: 'Edit profile' }),
@@ -129,7 +129,7 @@ describe('OnboardingPage', () => {
     renderWithProviders(<OnboardingPage />);
     expect(
       await screen.findByText(
-        'To open lesson insurance, we still need a membership card.',
+        'To finish onboarding, we still need a membership card.',
       ),
     ).toBeInTheDocument();
     expect(

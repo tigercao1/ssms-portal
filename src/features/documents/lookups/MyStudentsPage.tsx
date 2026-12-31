@@ -12,7 +12,11 @@ import { useLocale, useT } from '@/i18n/core/I18nProvider';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Chip } from '../admin/badges';
-import { LockedBanner, lockReasonOf } from '../onboarding/Locked';
+import {
+  LockedBanner,
+  lockReasonOf,
+  OnboardingIncompleteLocked,
+} from '../onboarding/Locked';
 import {
   SEARCH_QUERY_MAX,
   STUDENT_LOOKUP_LIMIT,
@@ -31,6 +35,11 @@ export function MyStudentsPage() {
   const lockReason = lockReasonOf(students.error);
   const noProfile =
     students.error instanceof ApiError && students.error.status === 404;
+  const onboardingIncomplete =
+    students.error instanceof ApiError &&
+    students.error.status === 403 &&
+    (students.error.body as { reason?: unknown } | undefined)?.reason ===
+      'onboarding_incomplete';
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,7 +47,13 @@ export function MyStudentsPage() {
         <h1 className="text-3xl">{s.title}</h1>
         <p className="text-slate">{s.intro}</p>
       </div>
-      {lockReason || noProfile ? (
+      {onboardingIncomplete ? (
+        <OnboardingIncompleteLocked
+          title={s.onboardingTitle}
+          body={s.onboardingBody}
+          linkLabel={s.onboardingOpen}
+        />
+      ) : lockReason || noProfile ? (
         <LockedBanner reason={lockReason ?? 'pending_approval'} />
       ) : (
         <>
