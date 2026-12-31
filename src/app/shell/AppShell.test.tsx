@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  Outlet,
   Route,
   Routes,
   useNavigate,
@@ -15,6 +16,8 @@ import {
 } from 'react-router-dom';
 import { focusManager } from '@tanstack/react-query';
 import { AppShell } from './AppShell';
+import { RequireOwnInstructorRecord } from '@/app/router/guards';
+import { AffiliatedOnly } from '@/features/instructor/AffiliatedOnly';
 import { renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
 import { fakeAdminList, fakeProfile, server } from '@/test/msw';
@@ -978,6 +981,72 @@ describe('AppShell my instructor pages', () => {
       within(menu()).queryByRole('button', { name: 'My instructor pages' }),
     ).toBeNull();
     expect(meRequests()).toEqual([]);
+  });
+
+  it.each(['/admin', '/profile', '/lessons', '/students'])(
+    'sends no /me request for an admin without a record who opens %s',
+    async (route) => {
+      serveAdminList([ownRecord('auth-someone-else')]);
+      renderWithProviders(
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/admin" element={<p>Dashboard page</p>} />
+            <Route
+              element={
+                <RequireOwnInstructorRecord>
+                  <Outlet />
+                </RequireOwnInstructorRecord>
+              }
+            >
+              <Route path="/profile" element={<p>Profile page</p>} />
+              <Route
+                path="/lessons"
+                element={
+                  <AffiliatedOnly>
+                    <p>Lessons page</p>
+                  </AffiliatedOnly>
+                }
+              />
+              <Route path="/students" element={<p>Students page</p>} />
+            </Route>
+          </Route>
+        </Routes>,
+        { route },
+      );
+      expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        within(menu()).queryByRole('button', { name: 'My instructor pages' }),
+      ).toBeNull();
+      expect(meRequests()).toEqual([]);
+    },
+  );
+
+  it('gives an admin who is a non-affiliated instructor their tabs without Lessons & pay', async () => {
+    serveAdminList([{ ...ownRecord(), instructorType: 'non_affiliated' }]);
+    serveChecklist('approved');
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: 'non_affiliated' }),
+      ),
+    );
+    renderAt('/profile');
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(meRequests()).toContain('/me/instructor'));
+    await waitFor(() =>
+      expect(
+        linkSummary(screen.getByRole('group', { name: 'My instructor pages' })),
+      ).toEqual([
+        ['My profile', '/profile'],
+        ['Onboarding', '/onboarding'],
+        ['Lesson insurance', '/insurance'],
+        ['My students and waivers', '/students'],
+        ['Settings', '/settings'],
+      ]),
+    );
+    expect(
+      within(menu()).queryByRole('link', { name: /Lessons & pay/ }),
+    ).toBeNull();
   });
 
   it('calls no /me endpoint while the record is still being looked up', async () => {
