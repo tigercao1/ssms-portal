@@ -1507,6 +1507,16 @@ export const en: Messages = {
     onboardingBody:
       'My students and waivers opens once every required document on your onboarding checklist is done and your membership cards are approved.',
     onboardingOpen: 'Go to onboarding',
+    emptyHint:
+      'Copy your waiver link above and send it to your students. They show up here once they sign.',
+    waiverLinkHint:
+      'Your own waiver link: students who sign through it show up in this list.',
+    waiverLinkFailed: 'Could not load your waiver link.',
+    copyZh: 'Copy your Chinese waiver link',
+    copyEn: 'Copy your English waiver link',
+    copiedZh: 'Copied the Chinese link',
+    copiedEn: 'Copied the English link',
+    copyFailed: "Couldn't copy the link",
   },
   waiver: {
     signed: 'Waiver signed {date}',
@@ -2311,7 +2321,8 @@ export const en: Messages = {
     waiverFor: 'Lesson {lesson} student {n} signed the club waiver',
     waiverTick: '✓ waiver',
     removeStudent: 'Remove lesson {lesson} student {n}',
-    copyHint: '⧉ 中文 / ⧉ EN: copy the waiver link to send to your students',
+    copyHint:
+      '⧉ 中文 / ⧉ EN: copy your waiver link; students who sign it show up in My students and waivers',
     copyZh: 'Copy the Chinese waiver link',
     copyEn: 'Copy the English waiver link',
     copiedZh: 'Copied the Chinese waiver link',

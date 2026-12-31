@@ -949,4 +949,121 @@ describe('signing site waiver page', () => {
       },
     ]);
   });
+
+  describe('personal waiver link', () => {
+    const bothLanguages = () =>
+      server.use(
+        http.get(`${API}/sign/forms/waiver`, ({ request }) =>
+          HttpResponse.json(
+            mockSignForm(
+              new URL(request.url).searchParams.get('lang') === 'en'
+                ? 'en'
+                : 'zh',
+            ),
+          ),
+        ),
+      );
+
+    it('sends the instructor code from the link, after a language switch too, and keeps it in the address bar', async () => {
+      bothLanguages();
+      const sent = captureSubmit();
+      const user = userEvent.setup();
+      window.history.replaceState(null, '', '/w/waiver?lang=zh&i=abcdefghjk23');
+      render(<SignApp />);
+
+      await user.click(
+        within(await screen.findByRole('group', { name: '语言' })).getByRole(
+          'button',
+          { name: 'English' },
+        ),
+      );
+      expect(new URL(window.location.href).searchParams.get('i')).toBe(
+        'abcdefghjk23',
+      );
+      await fillRequired(user, 'en');
+      await user.click(screen.getByRole('button', { name: 'Sign and submit' }));
+
+      await screen.findByText('Signed, a copy has been emailed to you.');
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        lang: 'en',
+        instructorCode: 'abcdefghjk23',
+      });
+    });
+
+    it.each([
+      ['no code', '?lang=en'],
+      ['an empty code', '?lang=en&i=%20'],
+      ['an overlong code', `?lang=en&i=${'a'.repeat(65)}`],
+    ])('sends no instructor code for %s', async (_case, search) => {
+      serveForm('en');
+      const sent = captureSubmit();
+      const user = userEvent.setup();
+      renderSign(search);
+
+      await fillRequired(user, 'en');
+      await user.click(screen.getByRole('button', { name: 'Sign and submit' }));
+
+      await screen.findByText('Signed, a copy has been emailed to you.');
+      expect(sent[0]).not.toHaveProperty('instructorCode');
+    });
+
+    it('signs again without the code when the API does not know the field yet', async () => {
+      serveForm('en');
+      const sent: SignCompletion[] = [];
+      server.use(
+        http.post(`${API}/sign/forms/waiver/complete`, async ({ request }) => {
+          const body = (await request.json()) as SignCompletion;
+          sent.push(body);
+          return 'instructorCode' in body
+            ? HttpResponse.json(
+                {
+                  message: ['property instructorCode should not exist'],
+                  error: 'Bad Request',
+                  statusCode: 400,
+                },
+                { status: 400 },
+              )
+            : HttpResponse.json({ status: 'signed', emailed: true });
+        }),
+      );
+      const user = userEvent.setup();
+      renderSign('?lang=en&i=abcdefghjk23');
+
+      await fillRequired(user, 'en');
+      await user.click(screen.getByRole('button', { name: 'Sign and submit' }));
+
+      await screen.findByText('Signed, a copy has been emailed to you.');
+      expect(sent).toHaveLength(2);
+      expect(sent[0]).toHaveProperty('instructorCode', 'abcdefghjk23');
+      expect(sent[1]).toEqual({
+        lang: 'en',
+        version: 3,
+        answers: {
+          participant_name: 'Ada Snow',
+          email: 'ada@example.com',
+          date: '2026-11-07',
+        },
+        signatures: { participant_signature: PNG },
+        consent: true,
+      });
+    });
+
+    it('does not retry other rejections', async () => {
+      serveForm('en');
+      const sent = captureSubmit(400, {
+        message: ['Field Email (email) must be an email'],
+      });
+      const user = userEvent.setup();
+      renderSign('?lang=en&i=abcdefghjk23');
+
+      await fillRequired(user, 'en');
+      await user.click(screen.getByRole('button', { name: 'Sign and submit' }));
+
+      expect(
+        await screen.findByText('Field Email (email) must be an email'),
+      ).toBeVisible();
+      expect(sent).toHaveLength(1);
+    });
+  });
 });

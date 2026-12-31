@@ -7,12 +7,18 @@ import { WaiverPage } from './WaiverPage';
 
 const WAIVER_PATH = /^\/w\/([A-Za-z0-9_-]+)\/?$/;
 const PREFILL_PARAMS = ['email', 'name'];
+const INSTRUCTOR_CODE_MAX = 64;
 
 function removePrefillFromAddressBar() {
   const url = new URL(window.location.href);
   if (!PREFILL_PARAMS.some((key) => url.searchParams.has(key))) return;
   for (const key of PREFILL_PARAMS) url.searchParams.delete(key);
   window.history.replaceState(window.history.state, '', url);
+}
+
+function instructorCodeOf(raw: string | null): string | null {
+  const code = raw?.trim() ?? '';
+  return code && code.length <= INSTRUCTOR_CODE_MAX ? code : null;
 }
 
 export function parseSignLocation(
@@ -28,6 +34,7 @@ export function parseSignLocation(
       email: params.get('email')?.trim() || null,
       name: params.get('name')?.trim() || null,
     },
+    instructorCode: instructorCodeOf(params.get('i')),
   };
 }
 
@@ -39,7 +46,7 @@ export function SignApp({
   const rootRef = useRef<HTMLDivElement>(null);
   useParentHeight(rootRef);
   const [initial] = useState(() => parseSignLocation(location));
-  const { slug, returnUrl, prefill } = initial;
+  const { slug, returnUrl, prefill, instructorCode } = initial;
   const [lang, setLang] = useState(initial.lang);
   useEffect(removePrefillFromAddressBar, []);
   const changeLang = (next: SignLang) => {
@@ -57,6 +64,7 @@ export function SignApp({
             lang={lang}
             returnUrl={returnUrl}
             prefill={prefill}
+            instructorCode={instructorCode}
             onLangChange={changeLang}
           />
         ) : (

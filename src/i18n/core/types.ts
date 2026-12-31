@@ -1351,6 +1351,14 @@ export interface Messages {
     onboardingTitle: string;
     onboardingBody: string;
     onboardingOpen: string;
+    emptyHint: string;
+    waiverLinkHint: string;
+    waiverLinkFailed: string;
+    copyZh: string;
+    copyEn: string;
+    copiedZh: string;
+    copiedEn: string;
+    copyFailed: string;
   };
   waiver: {
     signed: string;

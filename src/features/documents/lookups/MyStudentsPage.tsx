@@ -25,6 +25,7 @@ import {
   type StudentSignature,
 } from './api';
 import { formatSignedDate } from './format';
+import { WaiverLinkCard } from './WaiverLinkCard';
 
 export function MyStudentsPage() {
   const t = useT();
@@ -57,6 +58,7 @@ export function MyStudentsPage() {
         <LockedBanner reason={lockReason ?? 'pending_approval'} />
       ) : (
         <>
+          <WaiverLinkCard />
           <Card className="p-4 sm:p-6">
             <form role="search" onSubmit={(e: FormEvent) => e.preventDefault()}>
               <Field label={s.searchLabel}>
@@ -90,7 +92,9 @@ export function MyStudentsPage() {
               </Button>
             </Card>
           ) : students.data.length === 0 ? (
-            <EmptyState title={q ? s.noMatches.replace('{q}', q) : s.empty} />
+            <EmptyState title={q ? s.noMatches.replace('{q}', q) : s.empty}>
+              {q ? undefined : s.emptyHint}
+            </EmptyState>
           ) : (
             <StudentList
               rows={students.data}
