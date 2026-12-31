@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSession } from '@/auth/SessionProvider';
-import { Spinner } from '@/components';
+import { useT } from '@/i18n/core/I18nProvider';
+import { Banner, Card, Spinner } from '@/components';
+import { useOwnInstructorRecord } from '@/features/admin/ownInstructor';
 
 function FullPageLoader() {
   return (
@@ -35,6 +37,29 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   if (loading) return <FullPageLoader />;
   if (!isAdmin) return <Navigate to="/" replace />;
   return <>{children}</>;
+}
+
+export function RequireOwnInstructorRecord({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const t = useT();
+  const { isAdmin } = useSession();
+  const ownRecord = useOwnInstructorRecord();
+  if (!isAdmin || ownRecord.data) return <>{children}</>;
+  if (ownRecord.data === null) return <Navigate to="/admin" replace />;
+  if (ownRecord.isError)
+    return (
+      <Card>
+        <Banner tone="error">{t.errors.generic}</Banner>
+      </Card>
+    );
+  return (
+    <div className="flex justify-center py-20">
+      <Spinner className="h-7 w-7" />
+    </div>
+  );
 }
 
 /** Role-aware landing: admins → /admin, instructors → /profile. */

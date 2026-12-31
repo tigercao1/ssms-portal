@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   fireEvent,
@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  Outlet,
   Route,
   Routes,
   useNavigate,
@@ -15,9 +16,11 @@ import {
 } from 'react-router-dom';
 import { focusManager } from '@tanstack/react-query';
 import { AppShell } from './AppShell';
+import { RequireOwnInstructorRecord } from '@/app/router/guards';
+import { AffiliatedOnly } from '@/features/instructor/AffiliatedOnly';
 import { renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
-import { fakeProfile, server } from '@/test/msw';
+import { fakeAdminList, fakeProfile, server } from '@/test/msw';
 import {
   createDocumentsState,
   documentsHandlers,
@@ -27,18 +30,22 @@ import { fakeAssignment } from '@/features/documents/api/fixtures';
 
 const API = 'http://localhost:3000';
 
-const session = vi.hoisted(() => ({ isAdmin: true }));
+const session = vi.hoisted(() => ({
+  isAdmin: true,
+  user: { id: 'auth-admin', email: 'admin@example.com' },
+}));
 
 vi.mock('@/auth/SessionProvider', () => ({
   useSession: () => ({
     isAdmin: session.isAdmin,
-    user: { email: 'admin@example.com' },
+    user: session.user,
     signOut: vi.fn(),
   }),
 }));
 
 beforeEach(() => {
   session.isAdmin = true;
+  session.user = { id: 'auth-admin', email: 'admin@example.com' };
 });
 
 let navigate: NavigateFunction;
@@ -704,5 +711,398 @@ describe('AppShell instructor nav', () => {
     expect(
       await screen.findByRole('link', { name: 'Lessons & pay' }),
     ).toHaveAttribute('href', '/lessons');
+  });
+});
+
+describe('AppShell my instructor pages', () => {
+  const OWN_EMAIL = 'Coach+Snow@Example.com';
+  let requests: URL[];
+
+  function trackRequests({ request }: { request: Request }) {
+    requests.push(new URL(request.url));
+  }
+
+  beforeEach(() => {
+    requests = [];
+    server.events.on('request:start', trackRequests);
+    session.user = { id: 'auth-coach', email: OWN_EMAIL };
+  });
+
+  afterEach(() => {
+    server.events.removeListener('request:start', trackRequests);
+  });
+
+  function meRequests() {
+    return requests
+      .map((url) => url.pathname)
+      .filter((path) => path.startsWith('/me/'));
+  }
+
+  function ownRecord(authUserId = 'auth-coach') {
+    return {
+      ...fakeAdminList[0]!,
+      id: 'inst-coach',
+      authUserId,
+      email: OWN_EMAIL.toLowerCase(),
+    };
+  }
+
+  function serveAdminList(rows: ReturnType<typeof ownRecord>[]) {
+    server.use(
+      http.get(`${API}/admin/instructors`, () => HttpResponse.json(rows)),
+    );
+  }
+
+  function serveChecklist(
+    meApprovalStatus: 'approved' | 'pending' | 'rejected',
+    overrides: Partial<DocumentsMockState> = ONBOARDED,
+  ) {
+    server.use(
+      ...documentsHandlers(
+        createDocumentsState({ meApprovalStatus, ...overrides }),
+      ),
+    );
+  }
+
+  function renderAt(route: string) {
+    return renderWithProviders(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="*" element={<p>Some page</p>} />
+        </Route>
+      </Routes>,
+      { route },
+    );
+  }
+
+  function myGroupToggle(name = 'My instructor pages') {
+    return within(menu()).findByRole('button', { name });
+  }
+
+  function linkSummary(container: HTMLElement) {
+    return within(container)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]);
+  }
+
+  const APPROVAL_LOCK = 'Locked until your profile is approved';
+  const ONBOARDING_LOCK = 'Locked until you finish onboarding';
+
+  const STATES: [
+    string,
+    'approved' | 'pending' | 'rejected',
+    Partial<DocumentsMockState>,
+    [string, string][],
+  ][] = [
+    [
+      'pending',
+      'pending',
+      ONBOARDED,
+      [
+        ['My profile', '/profile'],
+        [`Onboarding ${APPROVAL_LOCK}`, '/onboarding'],
+        [`Lesson insurance ${APPROVAL_LOCK}`, '/insurance'],
+        [`Lessons & pay ${APPROVAL_LOCK}`, '/lessons'],
+        [`My students and waivers ${APPROVAL_LOCK}`, '/students'],
+        ['Settings', '/settings'],
+      ],
+    ],
+    [
+      'approved and onboarded',
+      'approved',
+      ONBOARDED,
+      [
+        ['My profile', '/profile'],
+        ['Onboarding', '/onboarding'],
+        ['Lesson insurance', '/insurance'],
+        ['Lessons & pay', '/lessons'],
+        ['My students and waivers', '/students'],
+        ['Settings', '/settings'],
+      ],
+    ],
+    [
+      'approved with onboarding unfinished',
+      'approved',
+      { meCerts: [] },
+      [
+        ['My profile', '/profile'],
+        ['Onboarding', '/onboarding'],
+        [`Lesson insurance ${ONBOARDING_LOCK}`, '/insurance'],
+        [`Lessons & pay ${ONBOARDING_LOCK}`, '/lessons'],
+        ['My students and waivers', '/students'],
+        ['Settings', '/settings'],
+      ],
+    ],
+    ...(['rejected', 'deactivated'] as const).map(
+      (label): (typeof STATES)[number] => [
+        label,
+        label === 'rejected' ? 'rejected' : 'approved',
+        { ...ONBOARDED, meIsActive: label !== 'deactivated' },
+        [
+          ['My profile', '/profile'],
+          [`Onboarding ${APPROVAL_LOCK}`, '/onboarding'],
+          [`Lesson insurance ${APPROVAL_LOCK}`, '/insurance'],
+          ['Lessons & pay', '/lessons'],
+          [`My students and waivers ${APPROVAL_LOCK}`, '/students'],
+          ['Settings', '/settings'],
+        ],
+      ],
+    ),
+  ];
+
+  it.each(STATES)(
+    'shows the instructor links, order and locks when %s',
+    async (_label, status, overrides, expected) => {
+      serveAdminList([ownRecord()]);
+      serveChecklist(status, overrides);
+      renderAt('/admin');
+      await userEvent.click(await myGroupToggle());
+      await waitFor(() =>
+        expect(
+          linkSummary(
+            screen.getByRole('group', { name: 'My instructor pages' }),
+          ),
+        ).toEqual(expected),
+      );
+    },
+  );
+
+  it.each(STATES)(
+    'matches what a plain instructor sees when %s',
+    async (_label, status, overrides, expected) => {
+      session.isAdmin = false;
+      serveChecklist(status, overrides);
+      renderAt('/settings');
+      await waitFor(() =>
+        expect(
+          linkSummary(screen.getByRole('navigation', { name: 'Instructor' })),
+        ).toEqual(expected),
+      );
+    },
+  );
+
+  it('puts the group after the admin groups and keeps it closed on the dashboard', async () => {
+    serveAdminList([ownRecord()]);
+    serveChecklist('approved');
+    renderAt('/admin');
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      within(menu())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-controls'))
+        .filter(Boolean),
+    ).toEqual([
+      'admin-nav-booking',
+      'admin-nav-instructors',
+      'admin-nav-documents',
+      'admin-nav-website',
+      'admin-nav-settings',
+      'admin-nav-reports',
+      'admin-nav-my-instructor-pages',
+    ]);
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
+  });
+
+  it('opens on its own when one of its pages is active', async () => {
+    serveAdminList([ownRecord()]);
+    serveChecklist('approved');
+    renderAt('/profile/edit');
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(
+        screen.getByRole('group', { name: 'My instructor pages' }),
+      ).getByRole('link', { name: 'My profile' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('searches the admin list by the full email and matches on the auth user', async () => {
+    serveAdminList([
+      { ...ownRecord('auth-someone-else'), id: 'inst-other' },
+      ownRecord(),
+    ]);
+    serveChecklist('approved');
+    renderAt('/admin');
+    await myGroupToggle();
+    const search = requests.find(
+      (url) => url.pathname === '/admin/instructors',
+    );
+    expect(search?.searchParams.get('q')).toBe(OWN_EMAIL);
+    expect([...(search?.searchParams.keys() ?? [])]).toEqual(['q']);
+  });
+
+  it('names the group in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    serveAdminList([ownRecord()]);
+    serveChecklist('approved');
+    renderAt('/profile');
+    await myGroupToggle('我的教练页面');
+    expect(
+      within(screen.getByRole('group', { name: '我的教练页面' }))
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      '我的资料',
+      '入职资料',
+      '私课投保',
+      '课程与工资',
+      '我的学员与免责声明',
+      '设置',
+    ]);
+  });
+
+  it('shows the group in the mobile menu and closes the menu after a pick', async () => {
+    serveAdminList([ownRecord()]);
+    serveChecklist('approved');
+    renderAt('/admin');
+    await openMenu();
+    await userEvent.click(await myGroupToggle());
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(
+      within(
+        screen.getByRole('group', { name: 'My instructor pages' }),
+      ).getByRole('link', { name: 'My profile' }),
+    );
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('shows no group and calls no /me endpoint for an admin without a record', async () => {
+    serveAdminList([ownRecord('auth-someone-else')]);
+    renderAt('/admin');
+    await waitFor(() =>
+      expect(requests.map((url) => url.pathname)).toContain(
+        '/admin/instructors',
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      within(menu()).queryByRole('button', { name: 'My instructor pages' }),
+    ).toBeNull();
+    expect(meRequests()).toEqual([]);
+  });
+
+  it.each(['/admin', '/profile', '/lessons', '/students'])(
+    'sends no /me request for an admin without a record who opens %s',
+    async (route) => {
+      serveAdminList([ownRecord('auth-someone-else')]);
+      renderWithProviders(
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/admin" element={<p>Dashboard page</p>} />
+            <Route
+              element={
+                <RequireOwnInstructorRecord>
+                  <Outlet />
+                </RequireOwnInstructorRecord>
+              }
+            >
+              <Route path="/profile" element={<p>Profile page</p>} />
+              <Route
+                path="/lessons"
+                element={
+                  <AffiliatedOnly>
+                    <p>Lessons page</p>
+                  </AffiliatedOnly>
+                }
+              />
+              <Route path="/students" element={<p>Students page</p>} />
+            </Route>
+          </Route>
+        </Routes>,
+        { route },
+      );
+      expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        within(menu()).queryByRole('button', { name: 'My instructor pages' }),
+      ).toBeNull();
+      expect(meRequests()).toEqual([]);
+    },
+  );
+
+  it('gives an admin who is a non-affiliated instructor their tabs without Lessons & pay', async () => {
+    serveAdminList([{ ...ownRecord(), instructorType: 'non_affiliated' }]);
+    serveChecklist('approved');
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: 'non_affiliated' }),
+      ),
+    );
+    renderAt('/profile');
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(meRequests()).toContain('/me/instructor'));
+    await waitFor(() =>
+      expect(
+        linkSummary(screen.getByRole('group', { name: 'My instructor pages' })),
+      ).toEqual([
+        ['My profile', '/profile'],
+        ['Onboarding', '/onboarding'],
+        ['Lesson insurance', '/insurance'],
+        ['My students and waivers', '/students'],
+        ['Settings', '/settings'],
+      ]),
+    );
+    expect(
+      within(menu()).queryByRole('link', { name: /Lessons & pay/ }),
+    ).toBeNull();
+  });
+
+  it('calls no /me endpoint while the record is still being looked up', async () => {
+    server.use(
+      http.get(`${API}/admin/instructors`, () => new Promise(() => {})),
+    );
+    renderAt('/profile');
+    await waitFor(() =>
+      expect(requests.map((url) => url.pathname)).toContain(
+        '/admin/instructors',
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(meRequests()).toEqual([]);
+  });
+
+  it('leaves a plain instructor on the instructor nav without an admin lookup', async () => {
+    session.isAdmin = false;
+    serveChecklist('approved');
+    renderAt('/profile');
+    expect(
+      await screen.findByRole('navigation', { name: 'Instructor' }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(meRequests()).toContain('/me/documents'));
+    expect(
+      requests.filter((url) => url.pathname.startsWith('/admin/')),
+    ).toEqual([]);
+    expect(
+      within(menu()).queryByRole('button', { name: 'My instructor pages' }),
+    ).toBeNull();
+  });
+
+  it('adds the group once a session refresh promotes the instructor to admin', async () => {
+    session.isAdmin = false;
+    serveAdminList([ownRecord()]);
+    serveChecklist('approved');
+    const view = renderAt('/profile');
+    expect(
+      screen.getByRole('navigation', { name: 'Instructor' }),
+    ).toBeInTheDocument();
+
+    session.isAdmin = true;
+    view.rerender(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="*" element={<p>Some page</p>} />
+        </Route>
+      </Routes>,
+    );
+
+    expect(
+      screen.getByRole('navigation', { name: 'Admin' }),
+    ).toBeInTheDocument();
+    expect(await myGroupToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      linkSummary(screen.getByRole('group', { name: 'My instructor pages' })),
+    ).toHaveLength(6);
   });
 });

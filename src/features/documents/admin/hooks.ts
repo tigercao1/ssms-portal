@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
 import { adminGoLiveKey } from '@/features/admin/api';
+import { refreshOwnPagesIfSelf } from '@/features/admin/ownInstructor';
 import {
   archiveAssignment,
   changeTemplateAudience,
@@ -265,6 +266,7 @@ function useInstructorDocumentsInvalidate(instructorId: string) {
         queryKey: documentsKeys.instructorDocuments(instructorId),
       }),
       qc.invalidateQueries({ queryKey: adminGoLiveKey(instructorId) }),
+      refreshOwnPagesIfSelf(qc, instructorId),
     ]);
 }
 

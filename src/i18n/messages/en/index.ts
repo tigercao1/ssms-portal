@@ -149,6 +149,7 @@ export const en: Messages = {
     groupWebsite: 'Website',
     groupSettings: 'Settings',
     groupReports: 'Reports',
+    groupMyInstructorPages: 'My instructor pages',
   },
   status: {
     pending: 'Pending',

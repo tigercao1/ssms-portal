@@ -1,9 +1,10 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import {
   HomeRedirect,
   RequireAdmin,
   RequireAuth,
   RequireEmailVerified,
+  RequireOwnInstructorRecord,
 } from './guards';
 import { AppShell } from '@/app/shell/AppShell';
 import { RouteErrorPage } from '@/app/shell/RouteErrorPage';
@@ -89,26 +90,38 @@ export const router = createBrowserRouter([
               { path: '/', element: <HomeRedirect /> },
 
               // Instructor
-              { path: '/profile', element: <ProfileViewPage /> },
-              { path: '/profile/edit', element: <EditProfilePage /> },
-              { path: '/onboarding', element: <OnboardingPage /> },
               {
-                path: '/onboarding/:assignmentId',
-                element: <OnboardingDocumentPage />,
-              },
-              { path: '/insurance', element: <InsurancePage /> },
-              { path: '/insurance/new', element: <InsurancePage /> },
-              { path: '/insurance/new/review', element: <InsurancePage /> },
-              {
-                path: '/lessons',
                 element: (
-                  <AffiliatedOnly>
-                    <LessonsPayPage />
-                  </AffiliatedOnly>
+                  <RequireOwnInstructorRecord>
+                    <Outlet />
+                  </RequireOwnInstructorRecord>
                 ),
+                children: [
+                  { path: '/profile', element: <ProfileViewPage /> },
+                  { path: '/profile/edit', element: <EditProfilePage /> },
+                  { path: '/onboarding', element: <OnboardingPage /> },
+                  {
+                    path: '/onboarding/:assignmentId',
+                    element: <OnboardingDocumentPage />,
+                  },
+                  { path: '/insurance', element: <InsurancePage /> },
+                  { path: '/insurance/new', element: <InsurancePage /> },
+                  {
+                    path: '/insurance/new/review',
+                    element: <InsurancePage />,
+                  },
+                  {
+                    path: '/lessons',
+                    element: (
+                      <AffiliatedOnly>
+                        <LessonsPayPage />
+                      </AffiliatedOnly>
+                    ),
+                  },
+                  { path: '/students', element: <MyStudentsPage /> },
+                  { path: '/settings', element: <SettingsPage /> },
+                ],
               },
-              { path: '/students', element: <MyStudentsPage /> },
-              { path: '/settings', element: <SettingsPage /> },
 
               // Admin (role-gated)
               {

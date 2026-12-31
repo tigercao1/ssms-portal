@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useT } from '@/i18n/core/I18nProvider';
 import {
   Banner,
@@ -40,6 +40,7 @@ import type {
   PreferredLanguage,
   UpdateProfileBody,
 } from '@/lib/types';
+import { changedFields, useSyncedDraft } from '@/lib/useSyncedDraft';
 
 const MAX_NAME = 100;
 const MAX_BIO = 1000;
@@ -88,6 +89,28 @@ function toDraft(p: InstructorProfile): ProfileDraft {
       trainerExamPassed: tr.trainerExamPassed,
       trainerLevel: tr.trainerLevel,
     })),
+  };
+}
+
+function toBody({
+  displayNameZh,
+  bioEn,
+  bioZh,
+  dateOfBirth,
+  minStudentAge,
+  ...rest
+}: Partial<ProfileDraft>): UpdateProfileBody {
+  return {
+    ...rest,
+    ...(displayNameZh !== undefined && {
+      displayNameZh: displayNameZh || null,
+    }),
+    ...(bioEn !== undefined && { bioEn: bioEn || null }),
+    ...(bioZh !== undefined && { bioZh: bioZh || null }),
+    ...(dateOfBirth !== undefined && { dateOfBirth: dateOfBirth || null }),
+    ...(minStudentAge !== undefined && {
+      minStudentAge: Number(minStudentAge),
+    }),
   };
 }
 
@@ -144,8 +167,13 @@ export function AdminProfileEditor({
   const locations = useTeachingLocations();
   const langs = useLanguages();
   const levels = useCourseLevels();
-  const [draft, setDraft] = useState(() => toDraft(profile));
-  const [legalName, setLegalName] = useState(() => toLegalNameDraft(profile));
+  const saved = useMemo(() => toDraft(profile), [profile]);
+  const savedLegalName = useMemo(() => toLegalNameDraft(profile), [profile]);
+  const form = useSyncedDraft(saved);
+  const legal = useSyncedDraft(savedLegalName);
+  const draft = form.value;
+  const legalName = legal.value;
+  const [nothingToSave, setNothingToSave] = useState(false);
   const [legalNameErrors, setLegalNameErrors] = useState<LegalNameErrors>({
     firstName: null,
     lastName: null,
@@ -154,7 +182,7 @@ export function AdminProfileEditor({
   const [ageError, setAgeError] = useState<string | null>(null);
 
   function set<K extends keyof ProfileDraft>(key: K, val: ProfileDraft[K]) {
-    setDraft((d) => ({ ...d, [key]: val }));
+    form.edit({ [key]: val } as Partial<ProfileDraft>);
   }
 
   function onSubmit(e: FormEvent) {
@@ -179,23 +207,21 @@ export function AdminProfileEditor({
       nextLegalNameErrors.lastName
     )
       return;
-    if (basic) {
-      update.mutate({
-        ...changedLegalName(legalName, profile),
-        dateOfBirth: draft.dateOfBirth || null,
-        preferredLanguage: draft.preferredLanguage,
-        certifications: draft.certifications,
-      });
+    const body = {
+      ...changedLegalName(legalName, profile),
+      ...toBody(changedFields(draft, saved)),
+    };
+    const unchanged = Object.keys(body).length === 0;
+    setNothingToSave(unchanged);
+    if (unchanged) {
+      update.reset();
       return;
     }
-    update.mutate({
-      ...changedLegalName(legalName, profile),
-      ...draft,
-      displayNameZh: draft.displayNameZh || null,
-      bioEn: draft.bioEn || null,
-      bioZh: draft.bioZh || null,
-      dateOfBirth: draft.dateOfBirth || null,
-      minStudentAge: Number(draft.minStudentAge),
+    update.mutate(body, {
+      onSuccess: () => {
+        form.settle(draft);
+        legal.settle(legalName);
+      },
     });
   }
 
@@ -234,7 +260,7 @@ export function AdminProfileEditor({
           value={legalName}
           saved={profile}
           errors={legalNameErrors}
-          onChange={setLegalName}
+          onChange={legal.edit}
         />
         {!basic && (
           <>
@@ -417,7 +443,9 @@ export function AdminProfileEditor({
       </Card>
 
       {update.isError && <Banner tone="error">{t.errors.generic}</Banner>}
-      {update.isSuccess && <Banner tone="approved">{t.common.saved}</Banner>}
+      {(update.isSuccess || nothingToSave) && (
+        <Banner tone="approved">{t.common.saved}</Banner>
+      )}
       <div className="flex justify-end">
         <Button type="submit" loading={update.isPending}>
           {t.profile.saveChanges}
