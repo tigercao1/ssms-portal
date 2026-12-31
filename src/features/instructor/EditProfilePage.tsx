@@ -95,6 +95,13 @@ function toBody({
   };
 }
 
+type BasicDraft = Pick<ProfileDraft, 'dateOfBirth' | 'certifications'>;
+
+function toBasicDraft(p: InstructorProfile): BasicDraft {
+  const { dateOfBirth, certifications } = toDraft(p);
+  return { dateOfBirth, certifications };
+}
+
 function validateMinStudentAge(
   value: string,
   t: ReturnType<typeof useT>,
@@ -357,10 +364,12 @@ function BasicForm({
   update: ReturnType<typeof useUpdateProfile>;
 }) {
   const t = useT();
-  const initial = useMemo(() => toDraft(profile), [profile]);
-  const [dateOfBirth, setDateOfBirth] = useState(initial.dateOfBirth);
-  const [certifications, setCertifications] = useState(initial.certifications);
-  const [legalName, setLegalName] = useState(() => toLegalNameDraft(profile));
+  const saved = useMemo(() => toBasicDraft(profile), [profile]);
+  const savedLegalName = useMemo(() => toLegalNameDraft(profile), [profile]);
+  const form = useSyncedDraft(saved);
+  const legal = useSyncedDraft(savedLegalName);
+  const draft = form.value;
+  const legalName = legal.value;
   const [legalNameErrors, setLegalNameErrors] = useState<LegalNameErrors>({
     firstName: null,
     lastName: null,
@@ -375,11 +384,11 @@ function BasicForm({
     );
     setLegalNameErrors(nextLegalNameErrors);
     if (nextLegalNameErrors.firstName || nextLegalNameErrors.lastName) return;
-    await update.mutateAsync({
+    const body: UpdateProfileBody = {
       ...changedLegalName(legalName, profile),
-      dateOfBirth: dateOfBirth || null,
-      certifications,
-    });
+      ...toBody(changedFields(draft, saved)),
+    };
+    if (Object.keys(body).length > 0) await update.mutateAsync(body);
     navigate('/profile');
   }
 
@@ -394,7 +403,7 @@ function BasicForm({
           value={legalName}
           saved={profile}
           errors={legalNameErrors}
-          onChange={setLegalName}
+          onChange={legal.edit}
         />
         <div className="sm:max-w-xs">
           <Field label={t.profile.dateOfBirth} hint={t.profile.dobHint}>
@@ -403,8 +412,8 @@ function BasicForm({
                 {...p}
                 type="date"
                 max={new Date().toISOString().slice(0, 10)}
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
+                value={draft.dateOfBirth}
+                onChange={(e) => form.edit({ dateOfBirth: e.target.value })}
               />
             )}
           </Field>
@@ -421,7 +430,10 @@ function BasicForm({
       <Card className="flex flex-col gap-3">
         <h2 className="text-lg">{t.profile.certifications}</h2>
         <p className="text-sm text-slate">{t.profile.certsHintBasic}</p>
-        <CertEditor value={certifications} onChange={setCertifications} />
+        <CertEditor
+          value={draft.certifications}
+          onChange={(certifications) => form.edit({ certifications })}
+        />
       </Card>
 
       <SaveBar navigate={navigate} pending={update.isPending} />

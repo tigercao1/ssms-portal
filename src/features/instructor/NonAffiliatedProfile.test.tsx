@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -50,6 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   server.events.removeListener('request:start', onRequest);
+  focusManager.setFocused(undefined);
 });
 
 function serve(
@@ -235,16 +237,20 @@ describe('Non-affiliated profile edit', () => {
       expect(screen.queryByText(hidden)).not.toBeInTheDocument();
   });
 
-  it('saves only the basic fields', async () => {
-    const patches = serve();
-    const user = userEvent.setup();
-    renderWithProviders(
+  function renderEdit() {
+    return renderWithProviders(
       <Routes>
         <Route path="/profile/edit" element={<EditProfilePage />} />
         <Route path="/profile" element={<p>Profile page</p>} />
       </Routes>,
       { route: '/profile/edit' },
     );
+  }
+
+  it('saves only the fields that changed', async () => {
+    const patches = serve();
+    const user = userEvent.setup();
+    renderEdit();
     const dob = await screen.findByLabelText(/Date of birth/);
     await user.clear(dob);
     await user.type(dob, '1991-05-06');
@@ -253,22 +259,48 @@ describe('Non-affiliated profile edit', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Profile page')).toBeInTheDocument();
-    expect(patches).toEqual([
-      {
-        lastName: 'Delta',
-        dateOfBirth: '1991-05-06',
-        certifications: [
-          {
-            org: 'csia',
-            track: 'regular',
-            level: 4,
-            isPartial: false,
-            partialComponents: [],
-            achievedOn: '2020-01-01',
-          },
-        ],
-      },
-    ]);
+    expect(patches).toEqual([{ lastName: 'Delta', dateOfBirth: '1991-05-06' }]);
+  });
+
+  it('returns to the profile without a request when nothing changed', async () => {
+    const patches = serve();
+    renderEdit();
+    await screen.findByLabelText(/Date of birth/);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Profile page')).toBeInTheDocument();
+    expect(patches).toEqual([]);
+  });
+
+  it('shows newer data that arrives while editing and keeps the edit', async () => {
+    let profile: InstructorProfile = { ...basic };
+    const patches: UpdateProfileBody[] = [];
+    server.use(
+      http.get(`${API}/me/instructor`, () => HttpResponse.json(profile)),
+      http.patch(`${API}/me/instructor`, async ({ request }) => {
+        const body = (await request.json()) as UpdateProfileBody;
+        patches.push(body);
+        return HttpResponse.json({ ...profile, ...body });
+      }),
+    );
+    const user = userEvent.setup();
+    renderEdit();
+    const dob = await screen.findByLabelText(/Date of birth/);
+    await user.clear(dob);
+    await user.type(dob, '1991-05-06');
+
+    profile = { ...profile, lastName: 'Admin' };
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Last name/)).toHaveValue('Admin'),
+    );
+    expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1991-05-06');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Profile page')).toBeInTheDocument();
+    expect(patches).toEqual([{ dateOfBirth: '1991-05-06' }]);
   });
 });
 
