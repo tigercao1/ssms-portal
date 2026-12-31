@@ -28,6 +28,7 @@ import type {
   PublishResult,
   SignedUrl,
   Template,
+  TemplateAssignGroup,
   TemplateAssignmentPage,
   TemplateAssignmentQuery,
   TemplateAssignmentRow,
@@ -41,8 +42,20 @@ import type {
 export const documentsKeys = {
   templates: ['admin', 'documents', 'templates'] as const,
   template: (id: string) => ['admin', 'documents', 'templates', id] as const,
-  publishPreview: (id: string, season: string | null) =>
-    ['admin', 'documents', 'templates', id, 'publish-preview', season] as const,
+  publishPreview: (
+    id: string,
+    season: string | null,
+    assignGroup?: TemplateAssignGroup,
+  ) =>
+    [
+      'admin',
+      'documents',
+      'templates',
+      id,
+      'publish-preview',
+      season,
+      assignGroup ?? null,
+    ] as const,
   templateAssignments: (id: string, query?: TemplateAssignmentQuery) =>
     query
       ? (['admin', 'documents', 'templates', id, 'assignments', query] as const)
@@ -84,8 +97,15 @@ export function updateTemplate(id: string, body: TemplatePatch) {
   });
 }
 
-export function getPublishPreview(id: string, season?: string) {
-  const query = season ? `?season=${enc(season)}` : '';
+export function getPublishPreview(
+  id: string,
+  season?: string,
+  assignGroup?: TemplateAssignGroup,
+) {
+  const params = new URLSearchParams();
+  if (season) params.set('season', season);
+  if (assignGroup) params.set('assignGroup', assignGroup);
+  const query = params.toString() ? `?${params}` : '';
   return api<PublishPreview>(
     `/admin/documents/templates/${enc(id)}/publish-preview${query}`,
   );

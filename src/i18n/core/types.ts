@@ -970,8 +970,11 @@ export interface Messages {
     templateStatusDraft: string;
     templateStatusLive: string;
     templateStatusRetired: string;
-    audienceAll: string;
+    audienceEveryone: string;
+    audienceAffiliated: string;
+    audienceNonAffiliated: string;
     audienceSelected: string;
+    audienceCurrent: string;
     audienceAllDetail: string;
     audienceAllDetailRead: string;
     audienceSelectedDetail: string;
@@ -987,9 +990,9 @@ export interface Messages {
     publishTitle: string;
     publishIntro: string;
     publishWho: string;
-    publishAllLabel: string;
-    publishAllHint: string;
-    publishSelectedLabel: string;
+    publishEveryoneHint: string;
+    publishAffiliatedHint: string;
+    publishNonAffiliatedHint: string;
     publishSelectedHint: string;
     publishAssignsNow: string;
     publishApprovedCount: string;
@@ -1004,9 +1007,10 @@ export interface Messages {
     changeAudienceTitle: string;
     changeAudienceFromTo: string;
     changeAudienceAllLater: string;
+    changeAudienceGroupRemoves: string;
     changeAudienceSelectedEffect: string;
     changeAudienceAndEmail: string;
-    changedToAll: string;
+    changedToGroup: string;
     changedToSelected: string;
     delete: string;
     deleteFor: string;
