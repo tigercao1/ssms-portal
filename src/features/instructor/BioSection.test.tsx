@@ -961,6 +961,14 @@ describe('Save changes with unsaved bio text', () => {
     userEvent.click(
       within(bioCard()).getByRole('button', { name: 'Discard bio changes' }),
     );
+  const renameAndSave = async () => {
+    const name = screen.getByRole('textbox', {
+      name: /Display name \(English\)/,
+    });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Jane Powder');
+    await saveChanges();
+  };
 
   afterEach(() => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
@@ -1084,7 +1092,7 @@ describe('Save changes with unsaved bio text', () => {
     expect(en).toHaveValue('');
     expect(screen.queryByText(UNSAVED)).not.toBeInTheDocument();
 
-    await saveChanges();
+    await renameAndSave();
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]).not.toHaveProperty('bioEn');
   });
@@ -1139,7 +1147,7 @@ describe('Save changes with unsaved bio text', () => {
       expect(screen.queryByText(UNSAVED)).not.toBeInTheDocument(),
     );
 
-    await saveChanges();
+    await renameAndSave();
     await waitFor(() => expect(patches).toHaveLength(2));
     expect(patches[1]).not.toHaveProperty('bioEn');
   });
@@ -1154,7 +1162,7 @@ describe('Save changes with unsaved bio text', () => {
       screen.getByRole('button', { name: 'Rewrite with AI' }),
     );
     expect(within(bioCard()).getAllByRole('textbox')).toHaveLength(2);
-    await saveChanges();
+    await renameAndSave();
 
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(screen.queryByText(UNSAVED)).not.toBeInTheDocument();
@@ -1231,7 +1239,7 @@ describe('Save changes with unsaved bio text', () => {
       within(dialog()).getByRole('button', { name: 'Discard bio changes' }),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await saveChanges();
+    await renameAndSave();
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]).not.toHaveProperty('bioEn');
     expect(patches[0]).not.toHaveProperty('bioZh');
