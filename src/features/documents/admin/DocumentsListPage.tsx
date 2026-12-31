@@ -32,6 +32,7 @@ import {
 } from './TemplateForm';
 import { AssignDialog } from './AssignDialog';
 import { OtherLanguageVersion } from './OtherLanguageVersion';
+import { audienceLabel, audienceOf } from './audience';
 import { ChangeAudienceDialog } from './ChangeAudienceDialog';
 import { DeleteTemplateDialog } from './DeleteTemplateDialog';
 import { PublishDialog } from './PublishDialog';
@@ -184,8 +185,15 @@ export function DocumentsListPage() {
               tone: 'approved',
               text:
                 result.template.assignTo === 'all'
-                  ? t.documents.changedToAll
+                  ? t.documents.changedToGroup
                       .replace('{title}', title)
+                      .replace(
+                        '{group}',
+                        audienceLabel(
+                          audienceOf(result.template) ?? 'affiliated',
+                          t,
+                        ),
+                      )
                       .replace('{created}', String(result.created))
                   : t.documents.changedToSelected.replace('{title}', title),
             });
@@ -260,11 +268,7 @@ function AudienceCell({ row }: { row: TemplateSummary }) {
         );
   return (
     <>
-      <div>
-        {row.assignTo === 'all'
-          ? t.documents.audienceAll
-          : t.documents.audienceSelected}
-      </div>
+      <div>{audienceLabel(audienceOf(row) ?? 'selected', t)}</div>
       <div>{signedLink(detail)}</div>
     </>
   );

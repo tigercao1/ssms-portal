@@ -1074,8 +1074,11 @@ export const en: Messages = {
     templateStatusDraft: 'Draft',
     templateStatusLive: 'Live',
     templateStatusRetired: 'Retired',
-    audienceAll: 'All instructors',
-    audienceSelected: 'Selected',
+    audienceEveryone: 'Everyone',
+    audienceAffiliated: 'Our instructors',
+    audienceNonAffiliated: 'Non-affiliated instructors',
+    audienceSelected: 'Selected people',
+    audienceCurrent: 'Current',
     audienceAllDetail:
       '{assigned} of {approved} approved assigned · {done} signed',
     audienceAllDetailRead:
@@ -1094,12 +1097,14 @@ export const en: Messages = {
     publishTitle: 'Publish “{title}”',
     publishIntro: "Instructors can see and sign it once it's published.",
     publishWho: 'Who gets it',
-    publishAllLabel: 'All instructors',
-    publishAllHint:
-      'Every approved instructor now, and every instructor you approve later in this season.',
-    publishSelectedLabel: 'Selected instructors',
+    publishEveryoneHint:
+      'Our instructors and non-affiliated instructors: everyone approved now, and everyone you approve later in this season.',
+    publishAffiliatedHint:
+      'Instructors who teach for the school: everyone approved now, and everyone you approve later in this season.',
+    publishNonAffiliatedHint:
+      'Instructors who only use our lesson insurance: everyone approved now, and everyone you approve later in this season.',
     publishSelectedHint:
-      'Only the instructors you pick. Nobody is added automatically.',
+      'Only the people you pick, of either type. Nobody is added automatically.',
     publishAssignsNow: 'Assigns now to {count} and emails them.',
     publishApprovedCount: '{n} approved instructors',
     publishPendingLater: '{count} get it automatically when you approve them.',
@@ -1113,14 +1118,16 @@ export const en: Messages = {
     changeAudienceTitle: 'Change audience of “{title}”',
     changeAudienceFromTo: 'From {from} to {to}.',
     changeAudienceAllLater:
-      'Instructors you approve later in this season get it automatically.',
+      'People in this group you approve later in this season get it automatically.',
+    changeAudienceGroupRemoves:
+      'People outside the new group lose it if they have not finished it. Completed copies are kept.',
     changeAudienceSelectedEffect:
       "Existing assignments are kept; new instructors won't get it automatically.",
     changeAudienceAndEmail: 'Change and email {n}',
-    changedToAll:
-      '{title} now goes to all instructors. Assigned to {created} instructors.',
+    changedToGroup:
+      '{title} now goes to {group}. Assigned to {created} instructors.',
     changedToSelected:
-      '{title} now goes to selected instructors. Existing assignments are kept.',
+      '{title} now goes to selected people. Existing assignments are kept.',
     delete: 'Delete',
     deleteFor: 'Delete {title}',
     deleteLocked: 'Someone has completed this document. Retire it instead.',

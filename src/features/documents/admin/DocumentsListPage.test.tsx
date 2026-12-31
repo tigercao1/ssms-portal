@@ -27,6 +27,7 @@ let assignBodies: unknown[];
 let publishBodies: { id: string; body: unknown }[];
 let audienceBodies: { id: string; body: unknown }[];
 let previewSeasons: (string | null)[];
+let previewGroups: (string | null)[];
 
 afterEach(() => {
   vi.useRealTimers();
@@ -42,6 +43,7 @@ beforeEach(() => {
   publishBodies = [];
   audienceBodies = [];
   previewSeasons = [];
+  previewGroups = [];
   const li: AdminInstructorRecord = {
     ...(fakeAdminList[0] as AdminInstructorRecord),
     id: 'inst-2',
@@ -83,7 +85,9 @@ beforeEach(() => {
     http.get(
       `${API}/admin/documents/templates/:id/publish-preview`,
       ({ request }) => {
-        previewSeasons.push(new URL(request.url).searchParams.get('season'));
+        const query = new URL(request.url).searchParams;
+        previewSeasons.push(query.get('season'));
+        previewGroups.push(query.get('assignGroup'));
         return undefined;
       },
     ),
@@ -97,6 +101,10 @@ beforeEach(() => {
     ...documentsHandlers(state),
   );
 });
+
+function audienceRadio(scope: HTMLElement, name: RegExp) {
+  return within(scope).getByRole('radio', { name });
+}
 
 function row(name: string) {
   return screen.getByText(name).closest('tr') as HTMLElement;
@@ -179,10 +187,10 @@ describe('DocumentsListPage', () => {
       within(row('Code of conduct')).getByText('Live'),
     ).toBeInTheDocument();
     expect(
-      within(row('Code of conduct')).getByText('All instructors'),
+      within(row('Code of conduct')).getByText('Our instructors'),
     ).toBeInTheDocument();
     expect(
-      within(row('Liability waiver')).getByText('Selected'),
+      within(row('Liability waiver')).getByText('Selected people'),
     ).toBeInTheDocument();
     expect(
       within(row('Code of conduct')).getByText(
@@ -272,7 +280,21 @@ describe('DocumentsListPage', () => {
         "Instructors can see and sign it once it's published.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/All instructors/)).toBeChecked();
+    expect(
+      within(dialog)
+        .getAllByRole('radio')
+        .map(
+          (radio) =>
+            radio.closest('label')?.querySelector('.font-semibold')
+              ?.textContent,
+        ),
+    ).toEqual([
+      'Everyone',
+      'Our instructors',
+      'Non-affiliated instructors',
+      'Selected people',
+    ]);
+    expect(audienceRadio(dialog, /^Our instructors/)).toBeChecked();
     expect(await within(dialog).findByLabelText(/Season/)).toHaveValue(
       '2026/27',
     );
@@ -283,12 +305,12 @@ describe('DocumentsListPage', () => {
     expect(summary).toHaveTextContent(
       '3 pending instructors get it automatically when you approve them.',
     );
-    await user.click(within(dialog).getByLabelText(/Selected instructors/));
+    await user.click(audienceRadio(dialog, /^Selected people/));
     expect(within(dialog).queryByTestId('publish-summary')).toBeNull();
     expect(
       within(dialog).getByRole('button', { name: 'Publish' }),
     ).toBeInTheDocument();
-    await user.click(within(dialog).getByLabelText(/All instructors/));
+    await user.click(audienceRadio(dialog, /^Our instructors/));
     await user.click(
       within(dialog).getByRole('button', { name: 'Publish and email 2' }),
     );
@@ -299,8 +321,12 @@ describe('DocumentsListPage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(publishBodies).toEqual([
-      { id: 'tpl-draft', body: { assignTo: 'all', season: '2026/27' } },
+      {
+        id: 'tpl-draft',
+        body: { assignTo: 'all', assignGroup: 'affiliated', season: '2026/27' },
+      },
     ]);
+    expect(previewGroups).toContain('affiliated');
     await waitFor(() =>
       expect(
         within(row('Uniform policy')).getByText('Live'),
@@ -330,7 +356,7 @@ describe('DocumentsListPage', () => {
     ).toEqual(['2027/28', '2026/27 (current)', '2025/26']);
     await user.selectOptions(season, '2027/28');
     expect(season).toHaveValue('2027/28');
-    await user.click(within(dialog).getByLabelText(/Selected instructors/));
+    await user.click(audienceRadio(dialog, /^Selected people/));
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
     expect(
       within(dialog).getByText('Pick at least one instructor.'),
@@ -361,7 +387,7 @@ describe('DocumentsListPage', () => {
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        within(row('Uniform policy')).getByText('Selected'),
+        within(row('Uniform policy')).getByText('Selected people'),
       ).toBeInTheDocument(),
     );
     expect(
@@ -381,7 +407,9 @@ describe('DocumentsListPage', () => {
     await waitFor(() =>
       expect(within(dialog).getByLabelText(/Season/)).toHaveValue('2026/27'),
     );
-    expect(within(dialog).queryByLabelText(/All instructors/)).toBeNull();
+    expect(
+      within(dialog).queryByRole('radio', { name: /^Our instructors/ }),
+    ).toBeNull();
     expect(within(dialog).getByRole('radio')).toBeChecked();
     expect(within(dialog).queryByTestId('publish-summary')).toBeNull();
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
@@ -459,7 +487,10 @@ describe('DocumentsListPage', () => {
       ),
     ).toBeInTheDocument();
     expect(publishBodies).toEqual([
-      { id: 'tpl-waiver', body: { assignTo: 'all', season: '2026/27' } },
+      {
+        id: 'tpl-waiver',
+        body: { assignTo: 'all', assignGroup: 'affiliated', season: '2026/27' },
+      },
     ]);
   });
 
@@ -486,8 +517,13 @@ describe('DocumentsListPage', () => {
     const dialog = screen.getByRole('dialog', {
       name: 'Change audience of “Liability waiver”',
     });
+    expect(audienceRadio(dialog, /^Selected people Current/)).toBeChecked();
     expect(
-      within(dialog).getByText('From Selected instructors to All instructors.'),
+      within(dialog).getByRole('button', { name: 'Change audience' }),
+    ).toBeDisabled();
+    await user.click(audienceRadio(dialog, /^Our instructors/));
+    expect(
+      within(dialog).getByText('From Selected people to Our instructors.'),
     ).toBeInTheDocument();
     const summary = await within(dialog).findByTestId(
       'change-audience-summary',
@@ -499,20 +535,25 @@ describe('DocumentsListPage', () => {
       "1 already have it and won't be emailed again.",
     );
     expect(summary).toHaveTextContent(
-      'Instructors you approve later in this season get it automatically.',
+      'People in this group you approve later in this season get it automatically.',
     );
+    expect(summary).not.toHaveTextContent(/lose it/);
     expect(previewSeasons).toContain(MOCK_SEASON);
+    expect(previewGroups).toEqual(['affiliated']);
     await user.click(
       within(dialog).getByRole('button', { name: 'Change and email 1' }),
     );
     expect(
       await screen.findByText(
-        'Liability waiver now goes to all instructors. Assigned to 1 instructors.',
+        'Liability waiver now goes to Our instructors. Assigned to 1 instructors.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(audienceBodies).toEqual([
-      { id: 'tpl-waiver', body: { assignTo: 'all' } },
+      {
+        id: 'tpl-waiver',
+        body: { assignTo: 'all', assignGroup: 'affiliated' },
+      },
     ]);
     expect(
       await within(row('Liability waiver')).findByText(
@@ -520,7 +561,7 @@ describe('DocumentsListPage', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(row('Liability waiver')).getByText('All instructors'),
+      within(row('Liability waiver')).getByText('Our instructors'),
     ).toBeInTheDocument();
     expect(await actionNames(user, 'Liability waiver')).not.toContain(
       'Assign Liability waiver',
@@ -538,8 +579,9 @@ describe('DocumentsListPage', () => {
     const dialog = screen.getByRole('dialog', {
       name: 'Change audience of “Code of conduct”',
     });
+    await user.click(audienceRadio(dialog, /^Selected people/));
     expect(
-      within(dialog).getByText('From All instructors to Selected instructors.'),
+      within(dialog).getByText('From Our instructors to Selected people.'),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByTestId('change-audience-summary'),
@@ -551,7 +593,7 @@ describe('DocumentsListPage', () => {
     );
     expect(
       await screen.findByText(
-        'Code of conduct now goes to selected instructors. Existing assignments are kept.',
+        'Code of conduct now goes to selected people. Existing assignments are kept.',
       ),
     ).toBeInTheDocument();
     expect(audienceBodies).toEqual([
@@ -561,7 +603,7 @@ describe('DocumentsListPage', () => {
       await within(row('Code of conduct')).findByText('1 instructors'),
     ).toBeInTheDocument();
     expect(
-      within(row('Code of conduct')).getByText('Selected'),
+      within(row('Code of conduct')).getByText('Selected people'),
     ).toBeInTheDocument();
     expect(await actionNames(user, 'Code of conduct')).toContain(
       'Assign Code of conduct',
@@ -582,20 +624,23 @@ describe('DocumentsListPage', () => {
       });
     };
     let dialog = await openDialog();
+    await user.click(audienceRadio(dialog, /^Our instructors/));
     await user.click(
       await within(dialog).findByRole('button', { name: 'Change and email 1' }),
     );
     await screen.findByText(
-      'Liability waiver now goes to all instructors. Assigned to 1 instructors.',
+      'Liability waiver now goes to Our instructors. Assigned to 1 instructors.',
     );
     dialog = await openDialog();
+    await user.click(audienceRadio(dialog, /^Selected people/));
     await user.click(
       within(dialog).getByRole('button', { name: 'Change audience' }),
     );
     await screen.findByText(
-      'Liability waiver now goes to selected instructors. Existing assignments are kept.',
+      'Liability waiver now goes to selected people. Existing assignments are kept.',
     );
     dialog = await openDialog();
+    await user.click(audienceRadio(dialog, /^Our instructors/));
     expect(
       await within(dialog).findByRole('button', { name: 'Change audience' }),
     ).toBeEnabled();
@@ -618,6 +663,7 @@ describe('DocumentsListPage', () => {
       });
     };
     let dialog = await openDialog();
+    await user.click(audienceRadio(dialog, /^Our instructors/));
     await within(dialog).findByRole('button', { name: 'Change and email 1' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     server.use(
@@ -626,6 +672,7 @@ describe('DocumentsListPage', () => {
       ),
     );
     dialog = await openDialog();
+    await user.click(audienceRadio(dialog, /^Our instructors/));
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(
       within(dialog).queryByRole('button', { name: /Change and email/ }),
@@ -634,6 +681,125 @@ describe('DocumentsListPage', () => {
       within(dialog).getByRole('button', { name: 'Change audience' }),
     ).toBeDisabled();
     expect(audienceBodies).toEqual([]);
+  });
+
+  it('publishes to non-affiliated instructors with the counts of that group', async () => {
+    makePublishable();
+    state.nonAffiliatedInstructorIds = ['inst-2', 'inst-5'];
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentsListPage />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Publish Uniform policy' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await user.click(audienceRadio(dialog, /^Non-affiliated instructors/));
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('publish-summary')).toHaveTextContent(
+        'Assigns now to 1 approved instructors and emails them.',
+      ),
+    );
+    expect(within(dialog).getByTestId('publish-summary')).toHaveTextContent(
+      '1 pending instructors get it automatically when you approve them.',
+    );
+    await user.click(audienceRadio(dialog, /^Everyone/));
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('publish-summary')).toHaveTextContent(
+        'Assigns now to 2 approved instructors and emails them.',
+      ),
+    );
+    await user.click(audienceRadio(dialog, /^Non-affiliated instructors/));
+    await user.click(
+      await within(dialog).findByRole('button', {
+        name: 'Publish and email 1',
+      }),
+    );
+    await waitFor(() =>
+      expect(publishBodies).toEqual([
+        {
+          id: 'tpl-draft',
+          body: {
+            assignTo: 'all',
+            assignGroup: 'non_affiliated',
+            season: '2026/27',
+          },
+        },
+      ]),
+    );
+    expect(
+      await within(row('Uniform policy')).findByText(
+        'Non-affiliated instructors',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says unfinished copies outside the new group are removed and completed ones kept', async () => {
+    state.nonAffiliatedInstructorIds = ['inst-2'];
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentsListPage />);
+    await chooseAction(
+      user,
+      'Code of conduct',
+      'Change audience of Code of conduct',
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(audienceRadio(dialog, /^Our instructors Current/)).toBeChecked();
+    await user.click(audienceRadio(dialog, /^Non-affiliated instructors/));
+    const summary = await within(dialog).findByTestId(
+      'change-audience-summary',
+    );
+    expect(summary).toHaveTextContent(
+      'People outside the new group lose it if they have not finished it. Completed copies are kept.',
+    );
+    await user.click(audienceRadio(dialog, /^Everyone/));
+    await waitFor(() =>
+      expect(
+        within(dialog).getByTestId('change-audience-summary'),
+      ).not.toHaveTextContent(/lose it/),
+    );
+    await user.click(audienceRadio(dialog, /^Non-affiliated instructors/));
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Change and email 1' }),
+    );
+    expect(
+      await screen.findByText(
+        'Code of conduct now goes to Non-affiliated instructors. Assigned to 1 instructors.',
+      ),
+    ).toBeInTheDocument();
+    expect(audienceBodies).toEqual([
+      {
+        id: 'tpl-conduct',
+        body: { assignTo: 'all', assignGroup: 'non_affiliated' },
+      },
+    ]);
+  });
+
+  it('reads a document without a group as going to our instructors', async () => {
+    const conduct = state.templates.find((x) => x.id === 'tpl-conduct')!;
+    delete conduct.assignGroup;
+    renderWithProviders(<DocumentsListPage />);
+    await screen.findByText('Code of conduct');
+    expect(
+      within(row('Code of conduct')).getByText('Our instructors'),
+    ).toBeInTheDocument();
+  });
+
+  it('says the unfinished copies are removed in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentsListPage />);
+    await user.click(
+      await screen.findByRole('button', { name: '行为准则 的更多操作' }),
+    );
+    await user.click(
+      screen.getByRole('menuitem', { name: '更改 行为准则 的对象' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await user.click(audienceRadio(dialog, /^非本校教练/));
+    expect(
+      await within(dialog).findByText(
+        '新组以外的人如果还没完成，将不再收到此文件；已完成的副本会保留。',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('offers Change audience only on live instructor documents', async () => {
@@ -677,6 +843,7 @@ describe('DocumentsListPage', () => {
       'Change audience of Code of conduct',
     );
     const dialog = screen.getByRole('dialog');
+    await user.click(audienceRadio(dialog, /^Selected people/));
     await user.click(
       within(dialog).getByRole('button', { name: 'Change audience' }),
     );
@@ -701,8 +868,9 @@ describe('DocumentsListPage', () => {
     const dialog = screen.getByRole('dialog', {
       name: '更改“免责声明”的对象',
     });
+    await user.click(audienceRadio(dialog, /^本校教练/));
     expect(
-      within(dialog).getByText('从指定教练改为所有教练。'),
+      within(dialog).getByText('从指定人员改为本校教练。'),
     ).toBeInTheDocument();
     expect(
       await within(dialog).findByTestId('change-audience-summary'),
@@ -1284,7 +1452,9 @@ describe('DocumentsListPage — language versions', () => {
       ),
     ).toBeInTheDocument();
 
-    expect(within(section).getByText('Replace English PDF')).toBeInTheDocument();
+    expect(
+      within(section).getByText('Replace English PDF'),
+    ).toBeInTheDocument();
     expect(
       within(section).getByLabelText(
         'Upload the English PDF for Liability waiver',
@@ -1322,7 +1492,9 @@ describe('DocumentsListPage — language versions', () => {
         name: 'Remove Chinese version',
       }),
     ).toBeDisabled();
-    expect(within(section).getByText('Replace Chinese PDF')).toBeInTheDocument();
+    expect(
+      within(section).getByText('Replace Chinese PDF'),
+    ).toBeInTheDocument();
     expect(
       within(section).getByLabelText(
         'Upload the Chinese PDF for Code of conduct',

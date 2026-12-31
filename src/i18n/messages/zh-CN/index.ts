@@ -1015,8 +1015,11 @@ export const zhCN: Messages = {
     templateStatusDraft: '草稿',
     templateStatusLive: '已发布',
     templateStatusRetired: '已停用',
-    audienceAll: '所有教练',
-    audienceSelected: '指定教练',
+    audienceEveryone: '所有人',
+    audienceAffiliated: '本校教练',
+    audienceNonAffiliated: '非本校教练',
+    audienceSelected: '指定人员',
+    audienceCurrent: '当前',
     audienceAllDetail:
       '已分配 {assigned}/{approved} 位已审核教练 · {done} 人已签署',
     audienceAllDetailRead:
@@ -1035,10 +1038,13 @@ export const zhCN: Messages = {
     publishTitle: '发布“{title}”',
     publishIntro: '发布后教练即可查看并签署。',
     publishWho: '发给谁',
-    publishAllLabel: '所有教练',
-    publishAllHint: '现在所有已审核的教练，以及本雪季之后审核通过的每位教练。',
-    publishSelectedLabel: '指定教练',
-    publishSelectedHint: '只发给你选择的教练，不会自动添加任何人。',
+    publishEveryoneHint:
+      '本校教练和非本校教练：现在所有已审核的人，以及本雪季之后审核通过的每个人。',
+    publishAffiliatedHint:
+      '为本校授课的教练：现在所有已审核的人，以及本雪季之后审核通过的每个人。',
+    publishNonAffiliatedHint:
+      '只使用我们私课投保的教练：现在所有已审核的人，以及本雪季之后审核通过的每个人。',
+    publishSelectedHint: '只发给你选择的人，两种类型都可以选，不会自动添加任何人。',
     publishAssignsNow: '现在分配给 {count}，并发邮件通知。',
     publishApprovedCount: '{n} 位已审核教练',
     publishPendingLater: '{count}在你审核通过时会自动收到。',
@@ -1051,11 +1057,13 @@ export const zhCN: Messages = {
     changeAudienceFor: '更改 {title} 的对象',
     changeAudienceTitle: '更改“{title}”的对象',
     changeAudienceFromTo: '从{from}改为{to}。',
-    changeAudienceAllLater: '本雪季之后审核通过的教练会自动收到。',
+    changeAudienceAllLater: '本雪季之后审核通过的该组人员会自动收到。',
+    changeAudienceGroupRemoves:
+      '新组以外的人如果还没完成，将不再收到此文件；已完成的副本会保留。',
     changeAudienceSelectedEffect: '已有的分配保留；新教练不会再自动收到。',
     changeAudienceAndEmail: '更改并发邮件给 {n} 人',
-    changedToAll: '{title} 现在发给所有教练，已分配给 {created} 位教练。',
-    changedToSelected: '{title} 现在只发给指定教练，已有的分配保留。',
+    changedToGroup: '{title} 现在发给{group}，已分配给 {created} 位教练。',
+    changedToSelected: '{title} 现在只发给指定人员，已有的分配保留。',
     delete: '删除',
     deleteFor: '删除 {title}',
     deleteLocked: '已有教练完成此资料，请改为停用。',

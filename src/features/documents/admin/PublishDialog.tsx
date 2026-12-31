@@ -1,47 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { useLocale, useT } from '@/i18n/core/I18nProvider';
 import { Banner, Button, Field, Modal, Spinner } from '@/components';
-import { cn } from '@/lib/cn';
 import { currentSeasonKey, useSeasons } from '@/features/reference/api';
 import { SeasonSelect } from '@/features/reference/SeasonSelect';
-import type { PublishResult, TemplateAssignTo, TemplateSummary } from '../api';
+import type { PublishResult, TemplateSummary } from '../api';
 import { usePublishPreview, usePublishTemplate } from './hooks';
 import { errorText, templateTitle } from './format';
 import { InstructorPicker, useToggleSet } from './InstructorPicker';
 import { withBold } from './withBold';
-
-function AudienceOption({
-  checked,
-  label,
-  hint,
-  onSelect,
-}: {
-  checked: boolean;
-  label: string;
-  hint: string;
-  onSelect: () => void;
-}) {
-  return (
-    <label
-      className={cn(
-        'flex cursor-pointer gap-3 rounded-md border p-3 text-sm',
-        checked ? 'border-navy bg-navy-tint' : 'border-grey/60',
-      )}
-    >
-      <input
-        type="radio"
-        name="publish-audience"
-        className="mt-1"
-        checked={checked}
-        onChange={onSelect}
-      />
-      <span>
-        <span className="block font-semibold text-ink">{label}</span>
-        <span className="block text-slate">{hint}</span>
-      </span>
-    </label>
-  );
-}
+import {
+  audienceRequest,
+  GROUP_CHOICES,
+  type AudienceChoice,
+} from './audience';
+import { AudienceOptions } from './AudienceOptions';
 
 /**
  * Publishes (or re-publishes) a template for an audience and season, showing
@@ -60,16 +32,17 @@ export function PublishDialog({
   const t = useT();
   const { locale } = useLocale();
   const canAssignAll = template.audience === 'instructor';
-  const [assignTo, setAssignTo] = useState<TemplateAssignTo>(
-    canAssignAll ? 'all' : 'selected',
+  const [choice, setChoice] = useState<AudienceChoice>(
+    canAssignAll ? 'affiliated' : 'selected',
   );
+  const group = choice === 'selected' ? undefined : choice;
   const [picked, toggle] = useToggleSet();
   const [touched, setTouched] = useState(false);
-  const picksInstructors = canAssignAll && assignTo === 'selected';
+  const picksInstructors = canAssignAll && choice === 'selected';
   const nothingPicked = picksInstructors && picked.size === 0;
   const seasons = useSeasons();
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
-  const preview = usePublishPreview(template.id, pickedSeason);
+  const preview = usePublishPreview(template.id, pickedSeason, { group });
   const publish = usePublishTemplate();
   const season = pickedSeason ?? currentSeasonKey(seasons.data);
   const ready = Boolean(preview.data) && season !== '';
@@ -78,8 +51,7 @@ export function PublishDialog({
   const newCount = counts
     ? Math.max(0, counts.approvedCount - counts.alreadyAssignedCount)
     : 0;
-  const emails =
-    assignTo === 'all' ? newCount : picksInstructors ? picked.size : 0;
+  const emails = group ? newCount : picksInstructors ? picked.size : 0;
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -88,7 +60,7 @@ export function PublishDialog({
     publish.mutate(
       {
         id: template.id,
-        assignTo,
+        ...audienceRequest(choice),
         season,
         ...(picksInstructors && { instructorIds: [...picked] }),
       },
@@ -126,25 +98,13 @@ export function PublishDialog({
     >
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <p className="text-sm text-slate">{t.documents.publishIntro}</p>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium text-navy">
-            {t.documents.publishWho}
-          </legend>
-          {canAssignAll && (
-            <AudienceOption
-              checked={assignTo === 'all'}
-              label={t.documents.publishAllLabel}
-              hint={t.documents.publishAllHint}
-              onSelect={() => setAssignTo('all')}
-            />
-          )}
-          <AudienceOption
-            checked={assignTo === 'selected'}
-            label={t.documents.publishSelectedLabel}
-            hint={t.documents.publishSelectedHint}
-            onSelect={() => setAssignTo('selected')}
-          />
-        </fieldset>
+        <AudienceOptions
+          name="publish-audience"
+          legend={t.documents.publishWho}
+          choices={canAssignAll ? [...GROUP_CHOICES, 'selected'] : ['selected']}
+          value={choice}
+          onChange={setChoice}
+        />
         {picksInstructors && (
           <InstructorPicker
             picked={picked}
@@ -169,7 +129,7 @@ export function PublishDialog({
         ) : !counts ? (
           <Spinner />
         ) : (
-          assignTo === 'all' && (
+          group && (
             <div
               data-testid="publish-summary"
               className="flex flex-col gap-1 rounded-md bg-sunken px-4 py-3 text-sm"
