@@ -606,7 +606,7 @@ export function documentsHandlers(
             'Only instructor documents can be published to all instructors',
           );
         const season = t.season ?? state.season ?? MOCK_SEASON;
-        if (t.assignTo === 'all' && body.assignTo === 'all')
+        if (body.assignTo === 'all')
           for (const a of state.assignments)
             if (
               a.templateId === t.id &&
