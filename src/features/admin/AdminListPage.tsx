@@ -317,11 +317,17 @@ export function AdminListPage() {
 }
 
 function RowStatus({ row }: { row: AdminInstructorRecord }) {
-  return row.stage ? (
-    <StagePill stage={row.stage} />
-  ) : (
-    <StatusPill status={row.approvalStatus} isActive={row.isActive} />
-  );
+  const t = useT();
+  if (row.stage) return <StagePill stage={row.stage} />;
+  if (isNonAffiliated(row) && row.approvalStatus === 'approved' && row.isActive)
+    return (
+      <DotPill
+        color="var(--status-approved)"
+        textClass="text-status-approved"
+        label={t.admin.stageOnboardingComplete}
+      />
+    );
+  return <StatusPill status={row.approvalStatus} isActive={row.isActive} />;
 }
 
 function CalendarStatus({ row }: { row: AdminInstructorRecord }) {

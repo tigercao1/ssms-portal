@@ -413,7 +413,7 @@ export interface Messages {
     typeUpcomingClassesMany: string;
     takeOfflineConfirmBasic: string;
     putOnlineConfirmBasic: string;
-    nonAffiliatedPending: string;
+    stageOnboardingComplete: string;
   };
   instructorExport: {
     open: string;
@@ -1951,6 +1951,9 @@ export interface Messages {
     basicDateOfBirth: string;
     basicMembershipCard: string;
     deactivatedBodyBasic: string;
+    documentsComingTitle: string;
+    documentsComingBody: string;
+    documentsComingBodyElsewhere: string;
   };
   signer: {
     signatureTitle: string;

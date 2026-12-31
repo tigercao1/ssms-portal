@@ -4,6 +4,7 @@ import { localizeField } from '@/i18n/core/localize';
 import type { Locale, Messages } from '@/i18n/core/types';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { Banner } from '@/components';
 import { certificationLabel } from '@/features/instructor/certLabels';
 import type { ChecklistItem, ChecklistLockReason, MissingBasic } from '../api';
 import { useMyChecklist } from './queries';
@@ -116,7 +117,10 @@ export function OnboardingIncompleteLocked({
   const { data: checklist } = useMyChecklist();
   return (
     <>
-      <MissingBasicsBanner missing={checklist?.missingBasics} />
+      <MissingBasicsBanner
+        missing={checklist?.missingBasics}
+        documentsShowElsewhere
+      />
       <div
         role="status"
         className="flex items-start gap-3 rounded-md border-l-[3px] border-l-status-pending bg-surface px-4 py-3 text-sm shadow-card"
@@ -199,13 +203,15 @@ export function LockedEmpty() {
   );
 }
 
-const BASIC_ORDER: readonly MissingBasic[] = [
+type ProfileBasic = Exclude<MissingBasic, 'documents'>;
+
+const BASIC_ORDER: readonly ProfileBasic[] = [
   'legalName',
   'dateOfBirth',
   'membershipCard',
 ];
 
-function basicLabel(basic: MissingBasic, t: Messages): string {
+function basicLabel(basic: ProfileBasic, t: Messages): string {
   switch (basic) {
     case 'legalName':
       return t.onboarding.basicLegalName;
@@ -230,13 +236,31 @@ export function missingBasicsFields(
 
 export function MissingBasicsBanner({
   missing,
+  documentsShowElsewhere = false,
 }: {
   missing: readonly MissingBasic[] | undefined;
+  documentsShowElsewhere?: boolean;
 }) {
   const t = useT();
   const { locale } = useLocale();
   const fields = missingBasicsFields(missing, t, locale);
-  if (!fields) return null;
+  const awaitingDocuments = missing?.includes('documents') ?? false;
+  return (
+    <>
+      {fields && <MissingFieldsBanner fields={fields} />}
+      {awaitingDocuments && (
+        <Banner tone="info" title={t.onboarding.documentsComingTitle}>
+          {documentsShowElsewhere
+            ? t.onboarding.documentsComingBodyElsewhere
+            : t.onboarding.documentsComingBody}
+        </Banner>
+      )}
+    </>
+  );
+}
+
+function MissingFieldsBanner({ fields }: { fields: string }) {
+  const t = useT();
   return (
     <div
       role="status"

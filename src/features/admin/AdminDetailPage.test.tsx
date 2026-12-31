@@ -952,7 +952,9 @@ describe('AdminDetailPage instructor type', () => {
     );
     expect(
       typeCard().getByText(/They come off the website and Shopify/),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      'Nothing is deleted: their photo, bio, lessons, pay and signed documents are only hidden, and past lessons not yet paid stay in payroll. Changing them back shows everything again.',
+    );
     expect(typeBodies).toHaveLength(0);
     await userEvent.click(typeCard().getByRole('button', { name: 'Confirm' }));
 
@@ -963,6 +965,16 @@ describe('AdminDetailPage instructor type', () => {
     expect(
       typeCard().getByRole('button', { name: 'Change to our instructor' }),
     ).toBeInTheDocument();
+  });
+
+  it('says that changing back restores what they had, in Chinese too', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    serveType({ instructorType: 'non_affiliated', stage: null });
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: '改为本校教练' }),
+    );
+    expect(screen.getByText(/之前的数据都会恢复/)).toBeInTheDocument();
   });
 
   it('cancelling the confirmation sends nothing', async () => {

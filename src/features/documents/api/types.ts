@@ -367,7 +367,11 @@ export type ChecklistItem =
   | DocumentPreviewItem
   | CertificationChecklistItem;
 
-export type MissingBasic = 'legalName' | 'dateOfBirth' | 'membershipCard';
+export type MissingBasic =
+  | 'legalName'
+  | 'dateOfBirth'
+  | 'membershipCard'
+  | 'documents';
 
 export interface MyChecklist {
   season: string | null;

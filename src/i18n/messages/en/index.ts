@@ -450,9 +450,9 @@ export const en: Messages = {
     typeToNonAffiliated: 'Change to non-affiliated',
     typeToAffiliated: 'Change to our instructor',
     typeToNonAffiliatedConfirm:
-      'Change this person to non-affiliated? They come off the website and Shopify, and they can no longer be booked or added to payroll. They lose Lessons & pay, the letter of engagement and earnings statements. They keep onboarding and lesson insurance.',
+      'Change this person to non-affiliated? They come off the website and Shopify, and they can no longer be booked or given a new pay rate. They no longer see Lessons & pay, the letter of engagement or earnings statements. They keep onboarding and lesson insurance. Nothing is deleted: their photo, bio, lessons, pay and signed documents are only hidden, and past lessons not yet paid stay in payroll. Changing them back shows everything again.',
     typeToAffiliatedConfirm:
-      'Change this person to our instructor? They get the full profile, Lessons & pay, the letter of engagement and earnings statements. They can be booked, and their profile goes on the website once it is complete.',
+      'Change this person to our instructor? They get the full profile, Lessons & pay, the letter of engagement and earnings statements again, with everything they had before. They can be booked, and their profile goes on the website once it is complete.',
     typeUpcomingClassesOne:
       'They still have 1 upcoming class. Cancel it or give it to another instructor, then try again.',
     typeUpcomingClassesMany:
@@ -461,7 +461,7 @@ export const en: Messages = {
       'Take this person offline? They lose onboarding and lesson insurance until you put them back online, and they are notified by email.',
     putOnlineConfirmBasic:
       'Put this person back online? Onboarding and lesson insurance open for them again.',
-    nonAffiliatedPending: 'Non-affiliated applications',
+    stageOnboardingComplete: 'Onboarding complete',
   },
   instructorExport: {
     open: 'Export CSV',
@@ -2164,9 +2164,14 @@ export const en: Messages = {
     missingBasicsBody: 'To open lesson insurance, we still need {fields}.',
     basicLegalName: 'your legal name',
     basicDateOfBirth: 'your date of birth',
-    basicMembershipCard: 'an approved membership card',
+    basicMembershipCard: 'a membership card',
     deactivatedBodyBasic:
       "You can't sign documents or upload membership cards while deactivated.",
+    documentsComingTitle: 'Your documents are on the way',
+    documentsComingBody:
+      'Your safety documents will appear here once they are sent to you. Nothing is needed from you for now.',
+    documentsComingBodyElsewhere:
+      'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
   },
   signer: {
     signatureTitle: 'Your signature',

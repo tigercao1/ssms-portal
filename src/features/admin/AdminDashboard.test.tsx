@@ -162,40 +162,27 @@ describe('AdminDashboard (W2.6)', () => {
     expect(screen.queryByText('Pending 50')).not.toBeInTheDocument();
     expect(listed.map((params) => params.toString())).toEqual([
       'limit=50&page=1&stage=pending',
-      'status=pending&instructorType=non_affiliated',
     ]);
   });
 
-  it('lists pending non-affiliated applications, which have no stage, under their own heading', async () => {
+  it('lists non-affiliated people in the same review queue, with a type badge', async () => {
     serveRoster([
-      jane,
       instructor('nia', 'Nia Basin', {
         approvalStatus: 'pending',
         instructorType: 'non_affiliated',
-        stage: null,
+        stage: 'pending',
       }),
-      instructor('ned', 'Ned Basin', {
-        approvalStatus: 'approved',
-        instructorType: 'non_affiliated',
-        stage: null,
+      instructor('pia', 'Pia Crest', {
+        approvalStatus: 'pending',
+        stage: 'pending',
       }),
     ]);
     renderWithProviders(<AdminDashboard />);
-    const heading = await screen.findByRole('heading', {
-      name: 'Non-affiliated applications',
-    });
-    const list = heading.nextElementSibling as HTMLElement;
-    expect(
-      within(list).getByRole('link', { name: /Nia Basin/ }),
-    ).toHaveAttribute('href', '/admin/instructors/nia');
-    expect(within(list).queryByText('Jane Snow')).not.toBeInTheDocument();
-    expect(within(list).queryByText('Ned Basin')).not.toBeInTheDocument();
-    expect(within(list).getByText('Non-affiliated')).toBeInTheDocument();
-  });
-
-  it('shows no non-affiliated section when an older API ignores the type', async () => {
-    renderWithProviders(<AdminDashboard />);
-    expect(await screen.findByText('Jane Snow')).toBeInTheDocument();
+    const nia = await screen.findByRole('link', { name: /Nia Basin/ });
+    expect(nia).toHaveAttribute('href', '/admin/instructors/nia');
+    expect(within(nia).getByText('Non-affiliated')).toBeInTheDocument();
+    const pia = screen.getByRole('link', { name: /Pia Crest/ });
+    expect(within(pia).queryByText('Non-affiliated')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Non-affiliated applications' }),
     ).not.toBeInTheDocument();

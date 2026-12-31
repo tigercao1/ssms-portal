@@ -148,16 +148,38 @@ describe('Non-affiliated profile page', () => {
     expect(screen.queryByText(/goes live/)).not.toBeInTheDocument();
   });
 
+  it('names the missing basics while the profile is pending, so they can fix them early', async () => {
+    serve({ approvalStatus: 'pending' }, ['legalName', 'membershipCard'], true);
+    renderWithProviders(<ProfileViewPage />);
+    expect(
+      await screen.findByText(
+        /Your profile also needs: your legal name and a membership card\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('names the missing basics on the onboarding card', async () => {
     serve({ approvalStatus: 'approved' }, ['dateOfBirth', 'membershipCard']);
     renderWithProviders(<ProfileViewPage />);
     expect(
       await screen.findByText(
-        /Your profile also needs: your date of birth and an approved membership card\./,
+        /Your profile also needs: your date of birth and a membership card\./,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('All done')).not.toBeInTheDocument();
     expect(screen.queryByText(/official website/)).not.toBeInTheDocument();
+  });
+
+  it('says on the onboarding card that documents are on their way', async () => {
+    serve({ approvalStatus: 'approved' }, ['documents']);
+    renderWithProviders(<ProfileViewPage />);
+    expect(
+      await screen.findByText(
+        'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('All done')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 of 0/)).not.toBeInTheDocument();
   });
 
   it('shows a deactivated account without the public directory', async () => {

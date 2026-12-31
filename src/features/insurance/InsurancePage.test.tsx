@@ -378,14 +378,40 @@ describe('InsurancePage list', () => {
       ),
     );
     await renderPage();
-    const banner = (await screen.findByText('A few details are missing'))
-      .closest('[role="status"]') as HTMLElement;
+    const banner = (
+      await screen.findByText('A few details are missing')
+    ).closest('[role="status"]') as HTMLElement;
     expect(banner).toHaveTextContent(
-      'To open lesson insurance, we still need your legal name and an approved membership card.',
+      'To open lesson insurance, we still need your legal name and a membership card.',
     );
     expect(
       within(banner).getByRole('link', { name: 'Edit profile' }),
     ).toHaveAttribute('href', '/profile/edit');
+  });
+
+  it('says safety documents are on their way when none were sent yet', async () => {
+    serve(onboardingInsurance);
+    server.use(
+      http.get('http://localhost:3000/me/documents', () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['documents'],
+        }),
+      ),
+    );
+    await renderPage();
+    expect(
+      await screen.findByText(
+        'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('A few details are missing'),
+    ).not.toBeInTheDocument();
   });
 
   it('names the missing basics in Chinese', async () => {

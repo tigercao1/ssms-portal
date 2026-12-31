@@ -420,9 +420,9 @@ export const zhCN: Messages = {
     typeToNonAffiliated: '改为非本校教练',
     typeToAffiliated: '改为本校教练',
     typeToNonAffiliatedConfirm:
-      '确定改为非本校教练？其资料将从网站和 Shopify 下架，之后不能再为其排课或计入工资结算。对方将失去“课程与工资”、合作证明和收入明细，但保留入职资料和私课投保。',
+      '确定改为非本校教练？其资料将从网站和 Shopify 下架，之后不能再为其排课或设置新的课时费。对方将看不到“课程与工资”、合作证明和收入明细，但保留入职资料和私课投保。不会删除任何数据：照片、简介、课程、工资和已签署的文件只是被隐藏，尚未支付的过往课程仍保留在工资结算中。改回本校教练后，一切都会重新显示。',
     typeToAffiliatedConfirm:
-      '确定改为本校教练？对方将获得完整资料、“课程与工资”、合作证明和收入明细，可以为其排课，资料填写完整后会在网站上展示。',
+      '确定改为本校教练？对方将重新获得完整资料、“课程与工资”、合作证明和收入明细，之前的数据都会恢复。可以为其排课，资料填写完整后会在网站上展示。',
     typeUpcomingClassesOne:
       '该教练还有 1 节即将开始的课程。请先取消该课程或改派给其他教练，然后再试。',
     typeUpcomingClassesMany:
@@ -431,7 +431,7 @@ export const zhCN: Messages = {
       '确定下线该教练？重新上线前，对方无法使用入职资料和私课投保，并会收到邮件通知。',
     putOnlineConfirmBasic:
       '确定重新上线该教练？对方将重新可以使用入职资料和私课投保。',
-    nonAffiliatedPending: '非本校教练申请',
+    stageOnboardingComplete: '入职资料已完成',
   },
   instructorExport: {
     open: '导出 CSV',
@@ -2040,8 +2040,12 @@ export const zhCN: Messages = {
     missingBasicsBody: '开放私课投保前，我们还需要{fields}。',
     basicLegalName: '法定姓名',
     basicDateOfBirth: '出生日期',
-    basicMembershipCard: '一张已审核通过的会员卡',
+    basicMembershipCard: '一张会员卡',
     deactivatedBodyBasic: '停用期间无法签署文件或上传会员卡。',
+    documentsComingTitle: '您的文件即将发送',
+    documentsComingBody: '安全文件发给您后会显示在这里，目前无需您做任何事。',
+    documentsComingBodyElsewhere:
+      '安全文件发给您后会显示在“入职资料”页面，目前无需您做任何事。',
   },
   signer: {
     signatureTitle: '您的签名',

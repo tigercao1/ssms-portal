@@ -18,9 +18,13 @@ function LockedOnboardingCard({
   nonAffiliated: boolean;
 }) {
   const t = useT();
+  const { locale } = useLocale();
   const closed =
     checklist.lockReason === 'rejected' ||
     checklist.lockReason === 'deactivated';
+  const basicsGaps = closed
+    ? null
+    : missingBasicsFields(checklist.missingBasics, t, locale);
   const total = closed ? 0 : checklist.items.length;
   const docs = checklist.items.filter((i) => i.type === 'document').length;
   const [closedTitle, closedBody] =
@@ -50,6 +54,17 @@ function LockedOnboardingCard({
           {t.onboarding.cardLockedBody
             .replace('{docs}', String(docs))
             .replace('{certs}', String(total - docs))}
+        </p>
+      )}
+      {basicsGaps && (
+        <p className="text-sm text-slate">
+          {t.onboarding.cardProfileGaps.replace('{fields}', basicsGaps)}{' '}
+          <Link
+            to="/profile/edit"
+            className={`${LINK_CLASS} whitespace-nowrap`}
+          >
+            {t.profile.editProfile}
+          </Link>
         </p>
       )}
     </section>
@@ -112,7 +127,8 @@ export function OnboardingCard({
     );
   const empty = data.items.length === 0;
   const basicsGaps = missingBasicsFields(data.missingBasics, t, locale);
-  if (empty && !readiness && !basicsGaps) return null;
+  const awaitingDocuments = data.missingBasics?.includes('documents') ?? false;
+  if (empty && !readiness && !basicsGaps && !awaitingDocuments) return null;
   const counts = checklistProgress(data.items);
   const progress = progressText(counts, t);
   const toDoBody = empty
@@ -132,16 +148,22 @@ export function OnboardingCard({
         {status ? (
           <StatePill tone={status.tone} label={status.pill} />
         ) : (
-          <span className="text-sm font-medium text-navy">
-            {counts.done === counts.total && !basicsGaps
-              ? t.onboarding.cardAllDone
-              : progress}
-          </span>
+          !empty && (
+            <span className="text-sm font-medium text-navy">
+              {counts.done === counts.total && !basicsGaps && !awaitingDocuments
+                ? t.onboarding.cardAllDone
+                : progress}
+            </span>
+          )
         )}
       </div>
       {!empty && <ProgressBar progress={counts} label={progress} />}
       <p className="text-sm text-slate">
-        {status ? status.body : t.onboarding.cardBody}
+        {status
+          ? status.body
+          : awaitingDocuments
+            ? t.onboarding.documentsComingBodyElsewhere
+            : t.onboarding.cardBody}
       </p>
       {profileGaps && (
         <p className="text-sm text-slate">

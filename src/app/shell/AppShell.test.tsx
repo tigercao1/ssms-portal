@@ -13,6 +13,7 @@ import {
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
+import { focusManager } from '@tanstack/react-query';
 import { AppShell } from './AppShell';
 import { renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
@@ -656,6 +657,41 @@ describe('AppShell instructor nav', () => {
         '/settings',
       ]),
     );
+  });
+
+  it('updates the tabs when a refetch brings a type changed by an admin', async () => {
+    let instructorType = 'affiliated';
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType }),
+      ),
+    );
+    renderInstructorShell('approved');
+    const nav = screen.getByRole('navigation', { name: 'Instructor' });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+
+    instructorType = 'non_affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(
+        within(nav).queryByRole('link', { name: /Lessons & pay/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    instructorType = 'affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+    act(() => focusManager.setFocused(undefined));
   });
 
   it('treats a profile without a type as one of ours', async () => {

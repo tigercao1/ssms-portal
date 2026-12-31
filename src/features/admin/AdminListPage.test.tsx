@@ -165,7 +165,12 @@ describe('AdminListPage instructor type', () => {
     const niaRow = within(table).getByRole('row', { name: /Nia Basin/ });
     expect(within(janeRow).getByText('Our instructor')).toBeInTheDocument();
     expect(within(niaRow).getByText('Non-affiliated')).toBeInTheDocument();
-    expect(within(niaRow).getByText('Approved')).toBeInTheDocument();
+    expect(
+      within(niaRow).getByText('Onboarding complete', {
+        selector: '.text-status-approved',
+      }),
+    ).toBeInTheDocument();
+    expect(within(niaRow).queryByText('Approved')).not.toBeInTheDocument();
     expect(within(niaRow).queryByText('Not connected')).not.toBeInTheDocument();
     const niaCard = screen
       .getAllByRole('link')
@@ -221,6 +226,17 @@ describe('AdminListPage instructor type', () => {
     expect(requests).toEqual([request()]);
   });
 
+  it('shows the stage a non-affiliated person is in', async () => {
+    serveInstructors([{ ...nia, stage: 'onboarding' }]);
+    renderPage();
+    const table = await screen.findByRole('table');
+    const row = within(table).getByRole('row', { name: /Nia Basin/ });
+    expect(within(row).getByText('Onboarding')).toBeInTheDocument();
+    expect(
+      within(row).queryByText('Onboarding complete'),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows the type in Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     serveInstructors([jane, nia]);
@@ -231,6 +247,7 @@ describe('AdminListPage instructor type', () => {
     ).toBeInTheDocument();
     expect(within(table).getByText('本校教练')).toBeInTheDocument();
     expect(within(table).getByText('非本校教练')).toBeInTheDocument();
+    expect(within(table).getByText('入职资料已完成')).toBeInTheDocument();
   });
 });
 
