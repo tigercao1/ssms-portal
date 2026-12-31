@@ -7,7 +7,10 @@ import { LangSwitch } from '@/components/LangSwitch';
 import { cn } from '@/lib/cn';
 import { useMyChecklist } from '@/features/documents/onboarding/queries';
 import { useOwnInstructorRecord } from '@/features/admin/ownInstructor';
-import { useIsNonAffiliated } from '@/features/instructor/api';
+import {
+  useIsNonAffiliated,
+  useProfileFollowsType,
+} from '@/features/instructor/api';
 import { BugReportButton } from '@/features/bugReports/BugReportButton';
 import { AdminNavGroups } from './AdminNavGroups';
 import { ADMIN_DASHBOARD } from './adminNav';
@@ -33,6 +36,10 @@ export function AppShell() {
   });
   const instructorType = useIsNonAffiliated({
     enabled: !isAdmin || hasOwnInstructorPages,
+  });
+  useProfileFollowsType({
+    enabled: !isAdmin || hasOwnInstructorPages,
+    pathname,
   });
   const instructorItems = instructorNavItems(checklist.data, t, {
     showLessons: instructorType.known && !instructorType.nonAffiliated,
