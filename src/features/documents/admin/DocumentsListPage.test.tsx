@@ -537,7 +537,9 @@ describe('DocumentsListPage', () => {
     expect(summary).toHaveTextContent(
       'People in this group you approve later in this season get it automatically.',
     );
-    expect(summary).not.toHaveTextContent(/lose it/);
+    expect(summary).toHaveTextContent(
+      'People outside the new group lose it if they have not finished it. Completed copies are kept.',
+    );
     expect(previewSeasons).toContain(MOCK_SEASON);
     expect(previewGroups).toEqual(['affiliated']);
     await user.click(
@@ -776,6 +778,31 @@ describe('DocumentsListPage', () => {
         body: { assignTo: 'all', assignGroup: 'non_affiliated' },
       },
     ]);
+  });
+
+  it('says unfinished copies outside the group are removed when a selected document goes to a group', async () => {
+    state.nonAffiliatedInstructorIds = ['inst-2'];
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentsListPage />);
+    await chooseAction(
+      user,
+      'Liability waiver',
+      'Change audience of Liability waiver',
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(audienceRadio(dialog, /^Selected people Current/)).toBeChecked();
+    await user.click(audienceRadio(dialog, /^Non-affiliated instructors/));
+    expect(
+      await within(dialog).findByTestId('change-audience-summary'),
+    ).toHaveTextContent(
+      'People outside the new group lose it if they have not finished it. Completed copies are kept.',
+    );
+    await user.click(audienceRadio(dialog, /^Everyone/));
+    await waitFor(() =>
+      expect(
+        within(dialog).getByTestId('change-audience-summary'),
+      ).not.toHaveTextContent(/lose it/),
+    );
   });
 
   it('reads a document without a group as going to our instructors', async () => {

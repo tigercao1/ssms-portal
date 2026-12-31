@@ -57,11 +57,5 @@ export function groupChangeRemovesCopies(
   from: AudienceChoice | null,
   to: AudienceChoice,
 ): boolean {
-  return (
-    from !== null &&
-    from !== 'selected' &&
-    to !== 'selected' &&
-    to !== 'everyone' &&
-    from !== to
-  );
+  return from !== null && to !== 'selected' && to !== 'everyone' && from !== to;
 }
