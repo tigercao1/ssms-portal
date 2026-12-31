@@ -31,6 +31,7 @@ interface WaiverPageProps {
   lang: SignLang;
   returnUrl: string | null;
   prefill?: Prefill;
+  instructorCode?: string | null;
   onLangChange: (lang: SignLang) => void;
 }
 
@@ -162,6 +163,7 @@ export function WaiverPage({
   lang,
   returnUrl,
   prefill = NO_PREFILL,
+  instructorCode = null,
   onLangChange,
 }: WaiverPageProps) {
   const text = SIGN_MESSAGES[lang];
@@ -306,6 +308,7 @@ export function WaiverPage({
       answers: answerValues,
       signatures: signatureValues,
       consent: true,
+      ...(instructorCode && { instructorCode }),
     };
     if (
       new TextEncoder().encode(JSON.stringify(body)).length > MAX_BODY_BYTES

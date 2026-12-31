@@ -285,8 +285,13 @@ function seasonData(state: InsuranceMockState, key: string): MyInsurance {
   return state.seasons[key];
 }
 
+export const MOCK_WAIVER_CODE = 'abcdefghjk23';
+
 export function insuranceHandlers(state: InsuranceMockState) {
   return [
+    http.get(`${API}/me/students/waiver-link`, () =>
+      HttpResponse.json({ code: MOCK_WAIVER_CODE }),
+    ),
     http.get(`${API}/me/insurance`, ({ request }) => {
       const key = new URL(request.url).searchParams.get('season');
       if (!key) return HttpResponse.json(state.data);
