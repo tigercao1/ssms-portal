@@ -44,7 +44,8 @@ export function instructorNavItems(
     {
       to: '/students',
       label: t.nav.myStudents,
-      locked: checklist?.locked ?? false,
+      ...onboardingLock,
+      locked: onboardingLock.locked || (checklist?.locked ?? false),
     },
     { to: '/settings', label: t.nav.settings },
   ];

@@ -172,6 +172,65 @@ describe('MyStudentsPage', () => {
     ).toBeVisible();
   });
 
+  it('shows the onboarding lock with what is missing until onboarding is complete', async () => {
+    server.use(
+      http.get(`${API}/me/students/signatures`, () =>
+        HttpResponse.json(
+          { message: 'Finish onboarding', reason: 'onboarding_incomplete' },
+          { status: 403 },
+        ),
+      ),
+      http.get(`${API}/me/documents`, () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: ['dateOfBirth'],
+        }),
+      ),
+    );
+    renderWithProviders(<MyStudentsPage />);
+    expect(
+      await screen.findByText(
+        'Finish onboarding to see your students and waivers',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Go to onboarding' }),
+    ).toHaveAttribute('href', '/onboarding');
+    expect(
+      await screen.findByText(
+        'To finish onboarding, we still need your date of birth.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('shows the onboarding lock in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    server.use(
+      http.get(`${API}/me/students/signatures`, () =>
+        HttpResponse.json({ reason: 'onboarding_incomplete' }, { status: 403 }),
+      ),
+      http.get(`${API}/me/documents`, () =>
+        HttpResponse.json({
+          season: '2026/27',
+          locked: false,
+          lockReason: null,
+          complete: false,
+          items: [],
+          missingBasics: [],
+        }),
+      ),
+    );
+    renderWithProviders(<MyStudentsPage />);
+    expect(
+      await screen.findByText('完成入职资料后即可查看学员与免责声明'),
+    ).toBeVisible();
+  });
+
   it('offers a retry when loading fails', async () => {
     const user = userEvent.setup();
     server.use(

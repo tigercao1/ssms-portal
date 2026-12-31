@@ -382,7 +382,7 @@ describe('InsurancePage list', () => {
       await screen.findByText('A few details are missing')
     ).closest('[role="status"]') as HTMLElement;
     expect(banner).toHaveTextContent(
-      'To open lesson insurance, we still need your legal name and a membership card.',
+      'To finish onboarding, we still need your legal name and a membership card.',
     );
     expect(
       within(banner).getByRole('link', { name: 'Edit profile' }),
@@ -430,7 +430,7 @@ describe('InsurancePage list', () => {
     );
     await renderPage({ locale: 'zh-CN' });
     expect(
-      await screen.findByText('开放私课投保前，我们还需要出生日期。'),
+      await screen.findByText('完成入职资料前，我们还需要出生日期。'),
     ).toBeInTheDocument();
   });
 

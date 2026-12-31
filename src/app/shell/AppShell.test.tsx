@@ -533,13 +533,44 @@ describe('AppShell instructor nav', () => {
     ).toHaveAttribute('href', '/students');
   });
 
-  it('unlocks My students and waivers once approved, before onboarding is done', async () => {
+  it('keeps My students and waivers locked once approved, until onboarding is done', async () => {
     renderInstructorShell('approved', {});
-    await screen.findByRole('link', {
-      name: 'Lessons & pay Locked until you finish onboarding',
-    });
     expect(
-      screen.getByRole('link', { name: 'My students and waivers' }),
+      await screen.findByRole('link', {
+        name: 'My students and waivers Locked until you finish onboarding',
+      }),
+    ).toHaveAttribute('href', '/students');
+  });
+
+  it('unlocks My students and waivers once onboarding is complete', async () => {
+    renderInstructorShell('approved');
+    const link = await screen.findByRole('link', {
+      name: 'My students and waivers',
+    });
+    await waitFor(() => expect(link.querySelector('svg')).toBeNull());
+  });
+
+  it('locks My students and waivers for a non-affiliated person until onboarding is done', async () => {
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: 'non_affiliated' }),
+      ),
+    );
+    renderInstructorShell('approved', {});
+    expect(
+      await screen.findByRole('link', {
+        name: 'My students and waivers Locked until you finish onboarding',
+      }),
+    ).toHaveAttribute('href', '/students');
+  });
+
+  it('says why My students and waivers is locked in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    renderInstructorShell('approved', {});
+    expect(
+      await screen.findByRole('link', {
+        name: '我的学员与免责声明 完成入职资料后解锁',
+      }),
     ).toHaveAttribute('href', '/students');
   });
 
@@ -829,7 +860,7 @@ describe('AppShell my instructor pages', () => {
         ['Onboarding', '/onboarding'],
         [`Lesson insurance ${ONBOARDING_LOCK}`, '/insurance'],
         [`Lessons & pay ${ONBOARDING_LOCK}`, '/lessons'],
-        ['My students and waivers', '/students'],
+        [`My students and waivers ${ONBOARDING_LOCK}`, '/students'],
         ['Settings', '/settings'],
       ],
     ],

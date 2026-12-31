@@ -1045,7 +1045,8 @@ export const zhCN: Messages = {
       '为本校授课的教练：现在所有已审核的人，以及本雪季之后审核通过的每个人。',
     publishNonAffiliatedHint:
       '只使用我们私课投保的教练：现在所有已审核的人，以及本雪季之后审核通过的每个人。',
-    publishSelectedHint: '只发给你选择的人，两种类型都可以选，不会自动添加任何人。',
+    publishSelectedHint:
+      '只发给你选择的人，两种类型都可以选，不会自动添加任何人。',
     publishAssignsNow: '现在分配给 {count}，并发邮件通知。',
     publishApprovedCount: '{n} 位已审核教练',
     publishPendingLater: '{count}在你审核通过时会自动收到。',
@@ -1419,6 +1420,10 @@ export const zhCN: Messages = {
     needsResign: '需重新签署',
     capped: '仅显示前 {n} 名学员。按姓名搜索以查找其他学员。',
     loadFailed: '无法加载你的学员。',
+    onboardingTitle: '完成入职资料后即可查看学员与免责声明',
+    onboardingBody:
+      '入职清单上所有必填文件完成、且会员卡审核通过后，即可查看我的学员与免责声明。',
+    onboardingOpen: '前往入职资料',
   },
   waiver: {
     signed: '免责声明已签署 {date}',
@@ -2046,7 +2051,7 @@ export const zhCN: Messages = {
     deactivatedBody:
       '下线期间无法签署文件或上传会员卡。过往课程和工资仍可在“课程与工资”中查看。',
     missingBasicsTitle: '还缺少一些信息',
-    missingBasicsBody: '开放私课投保前，我们还需要{fields}。',
+    missingBasicsBody: '完成入职资料前，我们还需要{fields}。',
     basicLegalName: '法定姓名',
     basicDateOfBirth: '出生日期',
     basicMembershipCard: '一张会员卡',

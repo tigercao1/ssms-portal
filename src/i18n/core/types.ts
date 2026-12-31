@@ -1348,6 +1348,9 @@ export interface Messages {
     needsResign: string;
     capped: string;
     loadFailed: string;
+    onboardingTitle: string;
+    onboardingBody: string;
+    onboardingOpen: string;
   };
   waiver: {
     signed: string;
