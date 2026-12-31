@@ -8,6 +8,7 @@ import { api, apiWithHeaders } from '@/lib/api';
 import { removePhoto, uploadAvatar } from '@/features/instructor/api';
 import { documentsKeys } from '@/features/documents/api';
 import { SEASONS_KEY, type AdminSeason } from '@/features/reference/api';
+import { refreshOwnPagesIfSelf } from './ownInstructor';
 import type {
   AdminInstructorRecord,
   ApprovalStatus,
@@ -158,6 +159,8 @@ export function useAdminInstructorProfile(id: string) {
   return useQuery({
     queryKey: profileKey(id),
     queryFn: () => api<InstructorProfile>(`/admin/instructors/${id}/profile`),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
 }
 
@@ -175,6 +178,7 @@ function useInvalidate(id: string) {
     if (record) qc.setQueryData(detailKey(id), record);
     void qc.invalidateQueries({ queryKey: ['admin', 'instructors'] });
     void qc.invalidateQueries({ queryKey: detailKey(id) });
+    void refreshOwnPagesIfSelf(qc, id);
   };
 }
 

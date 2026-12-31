@@ -2,14 +2,17 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import { useT } from '@/i18n/core/I18nProvider';
 import { cn } from '@/lib/cn';
-import { SidebarLink } from './SidebarLink';
-import {
-  ADMIN_NAV_GROUPS,
-  ADMIN_NAV_STORAGE_KEY,
-  type AdminNavGroup,
-} from './adminNav';
+import { SidebarLink, type NavItem } from './SidebarLink';
+import { ADMIN_NAV_GROUPS, ADMIN_NAV_STORAGE_KEY } from './adminNav';
 
 type OpenGroups = Record<string, boolean>;
+
+export interface SidebarNavGroup {
+  id: string;
+  heading: string;
+  items: NavItem[];
+  defaultOpen?: boolean;
+}
 
 function readOpenGroups(): OpenGroups {
   try {
@@ -36,7 +39,7 @@ function writeOpenGroups(open: OpenGroups) {
   }
 }
 
-function containsPath(group: AdminNavGroup, pathname: string) {
+function containsPath(group: SidebarNavGroup, pathname: string) {
   return group.items.some((item) =>
     matchPath({ path: item.to, end: item.end ?? false }, pathname),
   );
@@ -48,21 +51,41 @@ function listHoldsFocus(listId: string) {
   );
 }
 
-function isOpen(open: OpenGroups, group: AdminNavGroup) {
+function isOpen(open: OpenGroups, group: SidebarNavGroup) {
   return open[group.id] ?? group.defaultOpen ?? false;
 }
 
-export function AdminNavGroups({ onNavigate }: { onNavigate: () => void }) {
+export function AdminNavGroups({
+  onNavigate,
+  extraGroups = [],
+}: {
+  onNavigate: () => void;
+  extraGroups?: SidebarNavGroup[];
+}) {
   const t = useT();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(readOpenGroups);
-  const groups = ADMIN_NAV_GROUPS.filter((group) => group.items.length > 0);
+  const groups = [
+    ...ADMIN_NAV_GROUPS.map(
+      (group): SidebarNavGroup => ({
+        id: group.id,
+        heading: t.nav[group.heading],
+        defaultOpen: group.defaultOpen,
+        items: group.items.map((item) => ({
+          to: item.to,
+          label: t.nav[item.label],
+          end: item.end,
+        })),
+      }),
+    ),
+    ...extraGroups,
+  ].filter((group) => group.items.length > 0);
   const activeGroup = groups.find((group) => containsPath(group, pathname));
 
   useLayoutEffect(() => {
     if (activeGroup && !isOpen(open, activeGroup))
       setOpen((prev) => ({ ...prev, [activeGroup.id]: true }));
-  }, [pathname]);
+  }, [pathname, activeGroup?.id]);
 
   useEffect(() => {
     writeOpenGroups(open);
@@ -102,7 +125,7 @@ export function AdminNavGroups({ onNavigate }: { onNavigate: () => void }) {
               >
                 <path d="M7 4l6 6-6 6V4z" />
               </svg>
-              <span className="flex-1">{t.nav[group.heading]}</span>
+              <span className="flex-1">{group.heading}</span>
               <span
                 aria-hidden="true"
                 className="rounded-sm bg-white/10 px-1.5 text-[10px] tabular-nums text-white/60"
@@ -120,11 +143,7 @@ export function AdminNavGroups({ onNavigate }: { onNavigate: () => void }) {
               {group.items.map((item) => (
                 <SidebarLink
                   key={item.to}
-                  item={{
-                    to: item.to,
-                    label: t.nav[item.label],
-                    end: item.end,
-                  }}
+                  item={item}
                   onNavigate={onNavigate}
                 />
               ))}

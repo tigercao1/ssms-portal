@@ -31,6 +31,7 @@ import type {
   RefItem,
   UpdateProfileBody,
 } from '@/lib/types';
+import { changedFields, useSyncedDraft } from '@/lib/useSyncedDraft';
 
 const MAX_NAME = 100;
 const MIN_STUDENT_AGE = 0;
@@ -72,6 +73,24 @@ function toDraft(p: InstructorProfile): ProfileDraft {
       trainerExamPassed: tr.trainerExamPassed,
       trainerLevel: tr.trainerLevel,
     })),
+  };
+}
+
+function toBody({
+  displayNameZh,
+  dateOfBirth,
+  minStudentAge,
+  ...rest
+}: Partial<ProfileDraft>): UpdateProfileBody {
+  return {
+    ...rest,
+    ...(displayNameZh !== undefined && {
+      displayNameZh: displayNameZh || null,
+    }),
+    ...(dateOfBirth !== undefined && { dateOfBirth: dateOfBirth || null }),
+    ...(minStudentAge !== undefined && {
+      minStudentAge: Number(minStudentAge),
+    }),
   };
 }
 
@@ -125,9 +144,12 @@ function Form({
   langs: RefItem[];
   levels: RefItem[];
 }) {
-  const initial = useMemo(() => toDraft(profile), [profile]);
-  const [draft, setDraft] = useState(initial);
-  const [legalName, setLegalName] = useState(() => toLegalNameDraft(profile));
+  const saved = useMemo(() => toDraft(profile), [profile]);
+  const savedLegalName = useMemo(() => toLegalNameDraft(profile), [profile]);
+  const form = useSyncedDraft(saved);
+  const legal = useSyncedDraft(savedLegalName);
+  const draft = form.value;
+  const legalName = legal.value;
   const [legalNameErrors, setLegalNameErrors] = useState<LegalNameErrors>({
     firstName: null,
     lastName: null,
@@ -137,7 +159,7 @@ function Form({
   const bio = useRef<BioSectionHandle>(null);
 
   function set<K extends keyof typeof draft>(key: K, val: (typeof draft)[K]) {
-    setDraft((d) => ({ ...d, [key]: val }));
+    form.edit({ [key]: val } as Partial<typeof draft>);
   }
 
   async function onSubmit(e: FormEvent) {
@@ -163,12 +185,9 @@ function Form({
       return;
     const body: UpdateProfileBody = {
       ...changedLegalName(legalName, profile),
-      ...draft,
-      displayNameZh: draft.displayNameZh || null,
-      dateOfBirth: draft.dateOfBirth || null,
-      minStudentAge: Number(draft.minStudentAge),
+      ...toBody(changedFields(draft, saved)),
     };
-    await update.mutateAsync(body);
+    if (Object.keys(body).length > 0) await update.mutateAsync(body);
     navigate('/profile');
   }
 
@@ -185,7 +204,7 @@ function Form({
           value={legalName}
           saved={profile}
           errors={legalNameErrors}
-          onChange={setLegalName}
+          onChange={legal.edit}
         />
         <Field label={t.profile.displayNameEn} required error={nameError ?? undefined}>
           {(p) => (

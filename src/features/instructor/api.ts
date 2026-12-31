@@ -18,6 +18,7 @@ import type {
 import { MAX_AVATAR_BYTES } from '@/lib/types';
 import { resizeImage } from '@/lib/resizeImage';
 import { track } from '@/lib/analytics';
+import { refreshAdminViewsOfInstructors } from '@/features/admin/ownInstructor';
 
 const PROFILE_KEY = ['me', 'instructor'] as const;
 export const MY_GO_LIVE_KEY = ['me', 'go-live'] as const;
@@ -94,6 +95,7 @@ export function useUpdateProfile() {
     onSuccess: (profile) => {
       qc.setQueryData(PROFILE_KEY, profile);
       void qc.invalidateQueries({ queryKey: MY_GO_LIVE_KEY });
+      void refreshAdminViewsOfInstructors(qc);
       track('profile_saved');
     },
   });
@@ -225,6 +227,7 @@ export function useUploadAvatar() {
     onSuccess: (profile) => {
       qc.setQueryData(PROFILE_KEY, profile);
       void qc.invalidateQueries({ queryKey: MY_GO_LIVE_KEY });
+      void refreshAdminViewsOfInstructors(qc);
       track('photo_uploaded', { slot: 'avatar' });
     },
   });
@@ -237,6 +240,7 @@ export function useUploadPhoto(slot: ExtraPhotoSlot) {
       uploadAvatar(file, '/me/instructor/photo', slot),
     onSuccess: (profile) => {
       qc.setQueryData(PROFILE_KEY, profile);
+      void refreshAdminViewsOfInstructors(qc);
       track('photo_uploaded', { slot });
     },
   });
@@ -248,6 +252,7 @@ export function useRemovePhoto(slot: ExtraPhotoSlot) {
     mutationFn: () => removePhoto('/me/instructor/photo', slot),
     onSuccess: (profile) => {
       track('photo_removed', { slot });
+      void refreshAdminViewsOfInstructors(qc);
       if (profile) qc.setQueryData(PROFILE_KEY, profile);
       else void qc.invalidateQueries({ queryKey: PROFILE_KEY });
     },
