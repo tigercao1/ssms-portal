@@ -22,6 +22,7 @@ import {
 } from './api';
 import { formatSignedDate } from './format';
 import { WaiverLinkCard } from './WaiverLinkCard';
+import { useMyWaiverLink } from './waiverLink';
 
 export function MyStudentsPage() {
   const t = useT();
@@ -29,6 +30,7 @@ export function MyStudentsPage() {
   const [draft, setDraft] = useState('');
   const q = useDebounced(draft.trim());
   const students = useMyStudentSignatures(q);
+  const link = useMyWaiverLink();
   const lockReason = lockReasonOf(students.error);
   const noProfile =
     students.error instanceof ApiError && students.error.status === 404;
@@ -78,7 +80,7 @@ export function MyStudentsPage() {
             </Card>
           ) : students.data.length === 0 ? (
             <EmptyState title={q ? s.noMatches.replace('{q}', q) : s.empty}>
-              {q ? undefined : s.emptyHint}
+              {q ? undefined : link.data ? s.emptyHint : s.emptyHintNoLink}
             </EmptyState>
           ) : (
             <StudentList

@@ -1319,6 +1319,7 @@ export interface Messages {
     capped: string;
     loadFailed: string;
     emptyHint: string;
+    emptyHintNoLink: string;
     waiverLinkHint: string;
     waiverLinkFailed: string;
     copyZh: string;

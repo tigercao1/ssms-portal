@@ -1377,6 +1377,7 @@ export const zhCN: Messages = {
     capped: '仅显示前 {n} 名学员。按姓名搜索以查找其他学员。',
     loadFailed: '无法加载你的学员。',
     emptyHint: '复制上方的免责声明链接发给学员，学员签署后会出现在这里。',
+    emptyHintNoLink: '学员通过你的专属免责声明链接签署后会出现在这里。',
     waiverLinkHint: '你的专属免责声明链接：学员通过它签署后会出现在此列表中。',
     waiverLinkFailed: '无法加载你的免责声明链接。',
     copyZh: '复制你的中文免责声明链接',
