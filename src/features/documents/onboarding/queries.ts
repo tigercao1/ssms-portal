@@ -19,6 +19,7 @@ import { track } from '@/lib/analytics';
 import { MY_LESSONS_KEY } from '@/features/lessons/api';
 import { MY_INSURANCE_KEY } from '@/features/insurance/api';
 import { MY_GO_LIVE_KEY } from '@/features/instructor/api';
+import { refreshAdminViewsOfInstructors } from '@/features/admin/ownInstructor';
 
 export function useMyChecklist({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
@@ -53,6 +54,7 @@ export function useCompleteMyDocument(assignmentId: string) {
         qc.invalidateQueries({ queryKey: MY_LESSONS_KEY }),
         qc.invalidateQueries({ queryKey: MY_INSURANCE_KEY }),
         qc.invalidateQueries({ queryKey: MY_GO_LIVE_KEY }),
+        refreshAdminViewsOfInstructors(qc),
       ]);
     },
   });
@@ -97,6 +99,7 @@ export function useUploadCertification() {
         qc.invalidateQueries({ queryKey: MY_LESSONS_KEY }),
         qc.invalidateQueries({ queryKey: MY_INSURANCE_KEY }),
         qc.invalidateQueries({ queryKey: MY_GO_LIVE_KEY }),
+        refreshAdminViewsOfInstructors(qc),
       ]);
     },
   });
