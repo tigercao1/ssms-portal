@@ -730,6 +730,11 @@ describe('DocumentsListPage', () => {
         'Non-affiliated instructors',
       ),
     ).toBeInTheDocument();
+    expect(
+      within(row('Uniform policy')).getByText(
+        '1 of 1 approved assigned · 0 signed',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says unfinished copies outside the new group are removed and completed ones kept', async () => {

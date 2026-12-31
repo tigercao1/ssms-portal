@@ -234,10 +234,11 @@ export function documentsHandlers(
         t.season !== null &&
         a.season === t.season,
     );
+    const approvedIds =
+      t.assignTo === 'all' ? approvedIn(groupOf(t)) : state.instructorIds;
     const approvedOpen = open.filter(
       (a) =>
-        a.subjectType === 'instructor' &&
-        state.instructorIds.includes(a.subjectId),
+        a.subjectType === 'instructor' && approvedIds.includes(a.subjectId),
     );
     return withDerived({
       ...t,
@@ -508,7 +509,7 @@ export function documentsHandlers(
         const query = new URL(request.url).searchParams;
         const season = query.get('season') ?? state.season ?? MOCK_SEASON;
         const group = (query.get('assignGroup') ??
-          'everyone') as TemplateAssignGroup;
+          'affiliated') as TemplateAssignGroup;
         const approved = approvedIn(group);
         const alreadyAssignedCount = approved.filter((id) =>
           state.assignments.some(
