@@ -11,6 +11,7 @@ import {
   type ChecklistItem,
   type CompleteRequest,
   type DocumentLanguage,
+  type MissingBasic,
 } from '../api';
 import type { CertOrg, CertTrack } from '@/lib/types';
 import { isCertContentType, prepareCertFile } from './certFile';
@@ -128,11 +129,12 @@ export interface ChecklistProgress {
 
 export function checklistProgress(
   items: readonly ChecklistItem[],
+  missingBasics: readonly MissingBasic[] = [],
 ): ChecklistProgress {
   const required = items.filter(isItemRequired);
   return {
     done: required.filter(isItemDone).length,
     inReview: required.filter(isItemInReview).length,
-    total: required.length,
+    total: required.length + missingBasics.length,
   };
 }

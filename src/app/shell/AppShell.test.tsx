@@ -14,7 +14,9 @@ import {
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
-import { focusManager } from '@tanstack/react-query';
+import { useState } from 'react';
+import { focusManager, useMutation, useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { AppShell } from './AppShell';
 import { RequireOwnInstructorRecord } from '@/app/router/guards';
 import { AffiliatedOnly } from '@/features/instructor/AffiliatedOnly';
@@ -742,6 +744,140 @@ describe('AppShell instructor nav', () => {
     expect(
       await screen.findByRole('link', { name: 'Lessons & pay' }),
     ).toHaveAttribute('href', '/lessons');
+  });
+});
+
+describe('AppShell after an admin changes the type', () => {
+  let instructorType: 'affiliated' | 'non_affiliated';
+  let profileCalls: number;
+  let lessonCalls: number;
+
+  function LessonsProbe() {
+    const lessons = useMutation({
+      mutationFn: () => api('/me/lessons'),
+    });
+    return (
+      <button type="button" onClick={() => lessons.mutate()}>
+        Load lessons
+      </button>
+    );
+  }
+
+  function LessonsQueryProbe() {
+    const [enabled, setEnabled] = useState(false);
+    useQuery({
+      queryKey: ['me', 'lessons'],
+      queryFn: () => api('/me/lessons'),
+      enabled,
+    });
+    return (
+      <button type="button" onClick={() => setEnabled(true)}>
+        Open lessons
+      </button>
+    );
+  }
+
+  function renderSwitchedShell(start: 'affiliated' | 'non_affiliated') {
+    session.isAdmin = false;
+    instructorType = start;
+    profileCalls = 0;
+    lessonCalls = 0;
+    server.use(
+      ...documentsHandlers(
+        createDocumentsState({ meApprovalStatus: 'approved', ...ONBOARDED }),
+      ),
+      http.get(`${API}/me/instructor`, () => {
+        profileCalls += 1;
+        return HttpResponse.json({ ...fakeProfile, instructorType });
+      }),
+      http.get(`${API}/me/lessons`, () => {
+        lessonCalls += 1;
+        return HttpResponse.json(
+          {
+            statusCode: 403,
+            message:
+              'Lessons and pay are only for instructors who teach for the school',
+            reason: 'non_affiliated',
+          },
+          { status: 403 },
+        );
+      }),
+    );
+    renderWithProviders(
+      <>
+        <CaptureNavigate />
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route
+              path="/profile"
+              element={
+                <>
+                  <LessonsProbe />
+                  <LessonsQueryProbe />
+                </>
+              }
+            />
+            <Route path="/onboarding" element={<p>Onboarding page</p>} />
+          </Route>
+        </Routes>
+      </>,
+      { route: '/profile' },
+    );
+    return screen.getByRole('navigation', { name: 'Instructor' });
+  }
+
+  const lessonsTab = (nav: HTMLElement) =>
+    within(nav).queryByRole('link', { name: /Lessons & pay/ });
+
+  it('refetches the profile once when a query is refused as non-affiliated, and drops Lessons & pay', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+    expect(profileCalls).toBe(1);
+
+    instructorType = 'non_affiliated';
+    await userEvent.click(screen.getByRole('button', { name: 'Open lessons' }));
+
+    await waitFor(() => expect(lessonsTab(nav)).not.toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(1);
+  });
+
+  it('refetches the profile once when an action is refused as non-affiliated', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+
+    instructorType = 'non_affiliated';
+    await userEvent.click(screen.getByRole('button', { name: 'Load lessons' }));
+
+    await waitFor(() => expect(lessonsTab(nav)).not.toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+  });
+
+  it('does not loop when the refetched profile still says affiliated', async () => {
+    const nav = renderSwitchedShell('affiliated');
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open lessons' }));
+    await waitFor(() => expect(profileCalls).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(1);
+    expect(lessonsTab(nav)).toBeInTheDocument();
+  });
+
+  it('brings Lessons & pay back on the next page once an admin switches them back', async () => {
+    const nav = renderSwitchedShell('non_affiliated');
+    await waitFor(() => expect(profileCalls).toBe(1));
+    await screen.findByRole('link', { name: 'Onboarding' });
+    expect(lessonsTab(nav)).not.toBeInTheDocument();
+
+    instructorType = 'affiliated';
+    act(() => navigate('/onboarding'));
+
+    await waitFor(() => expect(lessonsTab(nav)).toBeInTheDocument());
+    expect(profileCalls).toBe(2);
+    expect(lessonCalls).toBe(0);
   });
 });
 
