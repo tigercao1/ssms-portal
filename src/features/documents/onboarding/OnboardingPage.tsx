@@ -288,7 +288,7 @@ export function OnboardingPage() {
   const certs = items.filter(
     (i): i is CertificationChecklistItem => i.type === 'certification',
   );
-  const counts = checklistProgress(items);
+  const counts = checklistProgress(items, data.missingBasics);
   const { done, total } = counts;
   const progress = progressText(counts, t);
   const basicsMissing = (data.missingBasics?.length ?? 0) > 0;
