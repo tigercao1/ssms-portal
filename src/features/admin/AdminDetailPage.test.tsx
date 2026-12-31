@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AdminDetailPage } from './AdminDetailPage';
 import { renderWithProviders } from '@/test/render';
@@ -130,7 +138,15 @@ function serveRecord(
     profileBodies,
     calls,
     uploads,
+    editElsewhere: (patch: Partial<InstructorProfile>) => {
+      profile = { ...profile, ...patch };
+    },
   };
+}
+
+async function refetchOnFocus() {
+  act(() => focusManager.setFocused(false));
+  act(() => focusManager.setFocused(true));
 }
 
 function renderDetail() {
@@ -144,6 +160,10 @@ function renderDetail() {
 
 beforeEach(() => {
   session.userId = 'admin-self';
+});
+
+afterEach(() => {
+  focusManager.setFocused(undefined);
 });
 
 describe('AdminDetailPage actions', () => {
@@ -410,7 +430,7 @@ describe('AdminDetailPage profile editor', () => {
     ],
   };
 
-  it('prefills every field and submits the full body', async () => {
+  it('prefills every field and submits only the changed ones', async () => {
     const { profileBodies, calls } = serveRecord({}, 'instructor', richProfile);
     renderDetail();
 
@@ -436,33 +456,7 @@ describe('AdminDetailPage profile editor', () => {
     expect(calls).toEqual(['PATCH /admin/instructors/inst-1']);
     expect(profileBodies[0]).toEqual({
       displayNameEn: 'Jane Powder',
-      displayNameZh: '简雪',
-      bioEn: 'Veteran instructor.',
-      bioZh: null,
-      dateOfBirth: null,
-      preferredLanguage: 'zh-CN',
       minStudentAge: 12,
-      teachingLocationIds: ['l1'],
-      languageIds: ['la1'],
-      courseLevelOfferedIds: [],
-      certifications: [
-        {
-          org: 'csia',
-          track: 'regular',
-          level: 4,
-          isPartial: false,
-          partialComponents: [],
-          achievedOn: '2020-01-01',
-        },
-      ],
-      trainerStatus: [
-        {
-          discipline: 'snowboard',
-          rookieSessionCompleted: true,
-          trainerExamPassed: false,
-          trainerLevel: 2,
-        },
-      ],
     });
     expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
@@ -473,10 +467,156 @@ describe('AdminDetailPage profile editor', () => {
     });
     renderDetail();
 
-    expect(await screen.findByLabelText(/Minimum student age/)).toHaveValue(5);
+    const age = await screen.findByLabelText(/Minimum student age/);
+    expect(age).toHaveValue(5);
+    await userEvent.clear(age);
+    await userEvent.type(age, '6');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(profileBodies).toHaveLength(1));
-    expect(profileBodies[0]).toMatchObject({ minStudentAge: 5 });
+    expect(profileBodies[0]).toEqual({ minStudentAge: 6 });
+  });
+
+  it('sends a whole list when one item in it changes', async () => {
+    const { profileBodies } = serveRecord({}, 'instructor', richProfile);
+    renderDetail();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Whistler', pressed: true }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(profileBodies[0]).toEqual({ teachingLocationIds: [] });
+  });
+
+  it('shows newer data for fields the admin has not touched', async () => {
+    const { editElsewhere } = serveRecord({}, 'instructor', richProfile);
+    renderDetail();
+    await screen.findByDisplayValue('Jane Snow');
+
+    editElsewhere({
+      displayNameEn: 'Jane Elsewhere',
+      dateOfBirth: '1990-05-01',
+      bioEn: 'Edited by Jane.',
+    });
+    await refetchOnFocus();
+
+    expect(
+      await screen.findByDisplayValue('Jane Elsewhere'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-05-01');
+    expect(screen.getByDisplayValue('Edited by Jane.')).toBeInTheDocument();
+  });
+
+  it('loads newer data when the page is opened again with a warm cache', async () => {
+    const { editElsewhere } = serveRecord({}, 'instructor', richProfile);
+    function Reopen() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen((o) => !o)}>Toggle</button>
+          {open && <AdminDetailPage />}
+        </>
+      );
+    }
+    renderWithProviders(
+      <Routes>
+        <Route path="/admin/instructors/:id" element={<Reopen />} />
+      </Routes>,
+      { route: '/admin/instructors/inst-1', staleTime: 30_000 },
+    );
+    await screen.findByDisplayValue('Jane Snow');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    editElsewhere({ displayNameEn: 'Jane Elsewhere' });
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+
+    expect(
+      await screen.findByDisplayValue('Jane Elsewhere'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps what the admin typed when newer data arrives', async () => {
+    const { editElsewhere, profileBodies } = serveRecord(
+      {},
+      'instructor',
+      richProfile,
+    );
+    renderDetail();
+    const name = await screen.findByDisplayValue('Jane Snow');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Jane Admin');
+
+    editElsewhere({
+      displayNameEn: 'Jane Elsewhere',
+      dateOfBirth: '1990-05-01',
+    });
+    await refetchOnFocus();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-05-01'),
+    );
+    expect(name).toHaveValue('Jane Admin');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(profileBodies[0]).toEqual({ displayNameEn: 'Jane Admin' });
+  });
+
+  it('never writes an older value over a field it did not change', async () => {
+    const { editElsewhere, profileBodies } = serveRecord(
+      {},
+      'instructor',
+      richProfile,
+    );
+    renderDetail();
+    const bio = await screen.findByDisplayValue('Veteran instructor.');
+
+    editElsewhere({ dateOfBirth: '1990-05-01' });
+    await userEvent.clear(bio);
+    await userEvent.type(bio, 'Admin bio.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(profileBodies[0]).toEqual({ bioEn: 'Admin bio.' });
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-05-01'),
+    );
+  });
+
+  it('sends each change once over two saves in a row', async () => {
+    const { profileBodies } = serveRecord({}, 'instructor', richProfile);
+    renderDetail();
+    const name = await screen.findByDisplayValue('Jane Snow');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Jane Powder');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+
+    const age = screen.getByLabelText(/Minimum student age/);
+    await userEvent.clear(age);
+    await userEvent.type(age, '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(profileBodies).toHaveLength(2));
+    expect(profileBodies).toEqual([
+      { displayNameEn: 'Jane Powder' },
+      { minStudentAge: 12 },
+    ]);
+    expect(name).toHaveValue('Jane Powder');
+    expect(age).toHaveValue(12);
+  });
+
+  it('saves nothing when nothing changed', async () => {
+    const { profileBodies } = serveRecord({}, 'instructor', richProfile);
+    renderDetail();
+    await screen.findByDisplayValue('Jane Snow');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(profileBodies).toEqual([]);
   });
 
   it.each(['19', '-1', '2.5', ''])(
@@ -522,6 +662,27 @@ describe('AdminDetailPage legal name', () => {
     await waitFor(() => expect(profileBodies).toHaveLength(1));
     expect(profileBodies[0]).toMatchObject({ firstName: 'Janet' });
     expect(profileBodies[0]).not.toHaveProperty('lastName');
+  });
+
+  it('shows a newer last name while the first name is being edited', async () => {
+    const { profileBodies, editElsewhere } = serveRecord({}, 'instructor', {
+      firstName: 'Jane',
+      lastName: 'Snow',
+    });
+    renderDetail();
+
+    const first = await screen.findByRole('textbox', { name: /First name/ });
+    const last = screen.getByRole('textbox', { name: /Last name/ });
+    await userEvent.clear(first);
+    await userEvent.type(first, 'Janet');
+    editElsewhere({ firstName: 'Jo', lastName: 'Frost' });
+    await refetchOnFocus();
+
+    await waitFor(() => expect(last).toHaveValue('Frost'));
+    expect(first).toHaveValue('Janet');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(profileBodies[0]).toEqual({ firstName: 'Janet' });
   });
 
   it('blocks clearing a name that was set', async () => {

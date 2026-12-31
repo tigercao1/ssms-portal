@@ -135,6 +135,7 @@ export const zhCN: Messages = {
     groupWebsite: '网站',
     groupSettings: '设置',
     groupReports: '报告',
+    groupMyInstructorPages: '我的教练页面',
   },
   status: {
     pending: '待审核',

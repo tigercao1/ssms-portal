@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { EditProfilePage } from './EditProfilePage';
@@ -19,6 +27,20 @@ function capturePatches() {
     }),
   );
   return bodies;
+}
+
+afterEach(() => {
+  focusManager.setFocused(undefined);
+});
+
+async function displayNameInput() {
+  return screen.findByRole('textbox', { name: /Display name \(English\)/ });
+}
+
+async function renameTo(name: string) {
+  const input = await displayNameInput();
+  await userEvent.clear(input);
+  await userEvent.type(input, name);
 }
 
 async function minAgeInput() {
@@ -65,7 +87,7 @@ describe('EditProfilePage (W2.2)', () => {
   it('no longer sends the bios from the main Save', async () => {
     const bodies = capturePatches();
     renderWithProviders(<EditProfilePage />);
-    await minAgeInput();
+    await renameTo('Jane Powder');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty('bioEn');
@@ -105,12 +127,80 @@ describe('EditProfilePage (W2.2)', () => {
     );
     const bodies = capturePatches();
     renderWithProviders(<EditProfilePage />);
-    expect(await minAgeInput()).toHaveValue(5);
+    const input = await minAgeInput();
+    expect(input).toHaveValue(5);
 
+    await userEvent.clear(input);
+    await userEvent.type(input, '6');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(bodies).toEqual([{ minStudentAge: 6 }]));
+  });
+});
+
+describe('EditProfilePage with newer data', () => {
+  function serveChangingProfile() {
+    let profile: InstructorProfile = { ...fakeProfile };
+    server.use(
+      http.get(`${API}/me/instructor`, () => HttpResponse.json(profile)),
+    );
+    return (patch: Partial<InstructorProfile>) => {
+      profile = { ...profile, ...patch };
+    };
+  }
+
+  async function refetchOnFocus() {
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+  }
+
+  it('shows an admin change that arrives while typing elsewhere', async () => {
+    const editByAdmin = serveChangingProfile();
+    const bodies = capturePatches();
+    renderWithProviders(<EditProfilePage />);
+    await renameTo('Jane Powder');
+
+    editByAdmin({ displayNameEn: 'Jane Admin', dateOfBirth: '1990-05-01' });
+    await refetchOnFocus();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-05-01'),
+    );
+    expect(await displayNameInput()).toHaveValue('Jane Powder');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(bodies).toEqual([expect.objectContaining({ minStudentAge: 5 })]),
+      expect(bodies).toEqual([{ displayNameEn: 'Jane Powder' }]),
     );
+  });
+
+  it('never sends an older value for a field it did not change', async () => {
+    const editByAdmin = serveChangingProfile();
+    const bodies = capturePatches();
+    renderWithProviders(<EditProfilePage />);
+    const input = await minAgeInput();
+
+    editByAdmin({ dateOfBirth: '1990-05-01' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '8');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(bodies).toEqual([{ minStudentAge: 8 }]));
+  });
+
+  it('returns to the profile without a request when nothing changed', async () => {
+    const bodies = capturePatches();
+    renderWithProviders(
+      <Routes>
+        <Route path="/profile/edit" element={<EditProfilePage />} />
+        <Route path="/profile" element={<p>Profile page</p>} />
+      </Routes>,
+      { route: '/profile/edit' },
+    );
+    await minAgeInput();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Profile page')).toBeInTheDocument();
+    expect(bodies).toEqual([]);
   });
 });
 
@@ -265,6 +355,7 @@ describe('EditProfilePage legal name', () => {
     const bodies = capturePatches();
     renderWithProviders(<EditProfilePage />);
     await nameInputs();
+    await renameTo('Jane Powder');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty('firstName');
@@ -294,6 +385,7 @@ describe('EditProfilePage legal name', () => {
     expect(first).toHaveValue('');
     expect(last).toHaveValue('');
 
+    await renameTo('Jane Powder');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty('firstName');

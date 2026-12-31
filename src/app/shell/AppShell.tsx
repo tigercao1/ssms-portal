@@ -6,27 +6,15 @@ import { Brandmark, Contour } from '@/components';
 import { LangSwitch } from '@/components/LangSwitch';
 import { cn } from '@/lib/cn';
 import { useMyChecklist } from '@/features/documents/onboarding/queries';
+import { useOwnInstructorRecord } from '@/features/admin/ownInstructor';
 import { BugReportButton } from '@/features/bugReports/BugReportButton';
-import type { MyChecklist } from '@/features/documents/api';
-import type { Messages } from '@/i18n/core/types';
 import { AdminNavGroups } from './AdminNavGroups';
 import { ADMIN_DASHBOARD } from './adminNav';
-import { SidebarLink, type NavItem } from './SidebarLink';
-
-function lockedUntilOnboarded(
-  checklist: MyChecklist | undefined,
-  t: Messages,
-): Pick<NavItem, 'locked' | 'lockedLabel'> {
-  const onboardingIncomplete =
-    checklist?.locked === false && checklist.complete === false;
-  return {
-    locked:
-      checklist?.lockReason === 'pending_approval' || onboardingIncomplete,
-    lockedLabel: onboardingIncomplete
-      ? t.nav.onboardingIncompleteLocked
-      : undefined,
-  };
-}
+import {
+  instructorNavItems,
+  MY_INSTRUCTOR_PAGES_GROUP_ID,
+} from './instructorNav';
+import { SidebarLink } from './SidebarLink';
 
 /** App shell (W1.7): navy contour sidebar + topbar; role-aware nav; responsive. */
 export function AppShell() {
@@ -37,8 +25,12 @@ export function AppShell() {
   const navRef = useRef<HTMLElement>(null);
   const wasOpen = useRef(false);
   const { pathname } = useLocation();
-  const checklist = useMyChecklist({ enabled: !isAdmin });
-  const onboardingLock = lockedUntilOnboarded(checklist.data, t);
+  const ownRecord = useOwnInstructorRecord();
+  const hasOwnInstructorPages = isAdmin && Boolean(ownRecord.data);
+  const checklist = useMyChecklist({
+    enabled: !isAdmin || hasOwnInstructorPages,
+  });
+  const instructorItems = instructorNavItems(checklist.data, t);
 
   const closeMenu = () => setOpen(false);
 
@@ -65,28 +57,6 @@ export function AppShell() {
       document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
     };
   }, [open]);
-
-  const instructorItems: NavItem[] = [
-    { to: '/profile', label: t.nav.profile },
-    {
-      to: '/onboarding',
-      label: t.nav.onboarding,
-      locked: checklist.data?.locked ?? false,
-    },
-    {
-      to: '/insurance',
-      label: t.nav.insurance,
-      ...onboardingLock,
-      locked: onboardingLock.locked || (checklist.data?.locked ?? false),
-    },
-    { to: '/lessons', label: t.nav.lessonsPay, ...onboardingLock },
-    {
-      to: '/students',
-      label: t.nav.myStudents,
-      locked: checklist.data?.locked ?? false,
-    },
-    { to: '/settings', label: t.nav.settings },
-  ];
 
   return (
     <div className="grid min-h-screen overflow-x-clip lg:grid-cols-[240px_1fr]">
@@ -124,7 +94,20 @@ export function AppShell() {
                 }}
                 onNavigate={closeMenu}
               />
-              <AdminNavGroups onNavigate={closeMenu} />
+              <AdminNavGroups
+                onNavigate={closeMenu}
+                extraGroups={
+                  hasOwnInstructorPages
+                    ? [
+                        {
+                          id: MY_INSTRUCTOR_PAGES_GROUP_ID,
+                          heading: t.nav.groupMyInstructorPages,
+                          items: instructorItems,
+                        },
+                      ]
+                    : []
+                }
+              />
             </>
           ) : (
             instructorItems.map((it) => (

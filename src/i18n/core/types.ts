@@ -134,6 +134,7 @@ export interface Messages {
     groupWebsite: string;
     groupSettings: string;
     groupReports: string;
+    groupMyInstructorPages: string;
   };
   status: {
     pending: string;
