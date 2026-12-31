@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { api, apiWithHeaders } from '@/lib/api';
+import { api, ApiError, apiWithHeaders } from '@/lib/api';
 import { removePhoto, uploadAvatar } from '@/features/instructor/api';
 import { documentsKeys } from '@/features/documents/api';
 import { SEASONS_KEY, type AdminSeason } from '@/features/reference/api';
@@ -19,6 +19,7 @@ import type {
   InstructorProfile,
   InstructorStage,
   InstructorStageCounts,
+  InstructorType,
   ReferenceRecord,
   ReferenceUsage,
   UpdateProfileBody,
@@ -29,6 +30,7 @@ import type {
 export interface AdminListFilter {
   status?: ApprovalStatus;
   active?: boolean;
+  instructorType?: InstructorType;
 }
 
 const listKey = (f: AdminListFilter) => ['admin', 'instructors', f] as const;
@@ -47,6 +49,7 @@ export function useAdminInstructors(filter: AdminListFilter) {
       const qs = new URLSearchParams();
       if (filter.status) qs.set('status', filter.status);
       if (filter.active !== undefined) qs.set('active', String(filter.active));
+      if (filter.instructorType) qs.set('instructorType', filter.instructorType);
       const suffix = qs.toString() ? `?${qs}` : '';
       return api<AdminInstructorRecord[]>(`/admin/instructors${suffix}`);
     },
@@ -68,6 +71,7 @@ export const INSTRUCTORS_PAGE_SIZE = 50;
 export interface AdminInstructorPageQuery {
   stages: InstructorStage[];
   calendarConnected?: boolean;
+  instructorType?: InstructorType;
   q: string;
   page: number;
 }
@@ -82,6 +86,7 @@ export function useAdminInstructorPage({
   q,
   stages,
   calendarConnected,
+  instructorType,
   page,
 }: AdminInstructorPageQuery) {
   return useQuery({
@@ -89,7 +94,7 @@ export function useAdminInstructorPage({
       'admin',
       'instructors',
       'page',
-      { q, stages, calendarConnected, page },
+      { q, stages, calendarConnected, instructorType, page },
     ] as const,
     queryFn: async (): Promise<AdminInstructorPage> => {
       const qs = new URLSearchParams({
@@ -100,6 +105,7 @@ export function useAdminInstructorPage({
       for (const stage of stages) qs.append('stage', stage);
       if (calendarConnected !== undefined)
         qs.set('calendarConnected', String(calendarConnected));
+      if (instructorType) qs.set('instructorType', instructorType);
       const { data, headers } = await apiWithHeaders<AdminInstructorRecord[]>(
         `/admin/instructors?${qs.toString()}`,
       );
@@ -203,6 +209,26 @@ export function useSetApproval(id: string) {
       }),
     onSettled: (record) => sync(record),
   });
+}
+
+export function useSetInstructorType(id: string) {
+  const sync = useInvalidateWithDocuments(id);
+  return useMutation({
+    mutationFn: (instructorType: InstructorType) =>
+      api<AdminInstructorRecord>(`/admin/instructors/${id}/type`, {
+        method: 'PATCH',
+        body: { instructorType },
+      }),
+    onSuccess: sync,
+  });
+}
+
+export function upcomingClassesCount(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const body = error.body as { reason?: unknown; count?: unknown } | undefined;
+  if (body?.reason !== 'upcoming_classes' || typeof body.count !== 'number')
+    return null;
+  return body.count;
 }
 
 /** W2.10 — activate / deactivate. */

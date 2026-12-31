@@ -22,6 +22,7 @@ function lockedUntilOnboarded(
 export function instructorNavItems(
   checklist: MyChecklist | undefined,
   t: Messages,
+  { showLessons }: { showLessons: boolean },
 ): NavItem[] {
   const onboardingLock = lockedUntilOnboarded(checklist, t);
   return [
@@ -37,7 +38,9 @@ export function instructorNavItems(
       ...onboardingLock,
       locked: onboardingLock.locked || (checklist?.locked ?? false),
     },
-    { to: '/lessons', label: t.nav.lessonsPay, ...onboardingLock },
+    ...(showLessons
+      ? [{ to: '/lessons', label: t.nav.lessonsPay, ...onboardingLock }]
+      : []),
     {
       to: '/students',
       label: t.nav.myStudents,

@@ -15,6 +15,8 @@ export const INSTRUCTOR_STAGES = [
   'live',
 ] as const;
 export type InstructorStage = (typeof INSTRUCTOR_STAGES)[number];
+export const INSTRUCTOR_TYPES = ['affiliated', 'non_affiliated'] as const;
+export type InstructorType = (typeof INSTRUCTOR_TYPES)[number];
 export type PreferredLanguage = 'en' | 'zh-CN';
 export type CertOrg = 'csia' | 'casi';
 export type CertTrack = 'regular' | 'park' | 'carving';
@@ -67,6 +69,7 @@ export interface InstructorProfile {
   preferredLanguage: PreferredLanguage;
   approvalStatus: ApprovalStatus;
   isActive: boolean;
+  instructorType?: InstructorType;
   profilePhotoUrl: string | null;
   photo2Url?: string | null;
   photo3Url?: string | null;
@@ -160,6 +163,7 @@ export interface AdminInstructorRecord {
   approvalStatus: ApprovalStatus;
   isActive: boolean;
   calendarConnected: boolean;
+  instructorType?: InstructorType;
   stage?: InstructorStage | null;
   displayOrder?: number | null;
   insertedAt: string;

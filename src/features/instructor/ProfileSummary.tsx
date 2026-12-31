@@ -7,6 +7,14 @@ import type {
   InstructorProfile,
   RefItem,
 } from '@/lib/types';
+import { formatDay } from '@/features/documents/admin/format';
+import { useMyChecklist } from '@/features/documents/onboarding/queries';
+import {
+  CERT_TONE,
+  certStateLabel,
+} from '@/features/documents/onboarding/OnboardingPage';
+import { StatePill } from '@/features/documents/onboarding/StatePill';
+import type { CertificationChecklistItem } from '@/features/documents/api';
 import { certificationLabel } from './certLabels';
 import { CertVerificationPill, findCertStatus } from './goLive';
 
@@ -190,5 +198,79 @@ export function ProfileSummary({
         </Section>
       </Card>
     </div>
+  );
+}
+
+export function BasicProfileSummary({
+  profile,
+}: {
+  profile: InstructorProfile;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const checklist = useMyChecklist();
+  const legalName =
+    profile.firstName && profile.lastName
+      ? `${profile.firstName} ${profile.lastName}`
+      : null;
+  const cards = (checklist.data?.items ?? []).filter(
+    (i): i is CertificationChecklistItem => i.type === 'certification',
+  );
+  const none = <span className="text-sm text-slate">{t.profile.noneYet}</span>;
+
+  return (
+    <Card className="flex flex-col gap-6">
+      <div data-private>
+        <h2 className="text-2xl">{legalName ?? profile.email}</h2>
+        <p className="font-mono text-sm text-slate">{profile.email}</p>
+      </div>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Section title={t.profile.legalName}>
+          {legalName ? (
+            <p data-private className="text-sm text-ink">
+              {legalName}
+            </p>
+          ) : (
+            none
+          )}
+        </Section>
+        <Section title={t.profile.dateOfBirth}>
+          {profile.dateOfBirth ? (
+            <p data-private className="text-sm text-ink">
+              {formatDay(profile.dateOfBirth, locale)}
+            </p>
+          ) : (
+            none
+          )}
+        </Section>
+        <Section title={t.profile.membershipCards}>
+          {profile.certifications.length === 0 ? (
+            none
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {profile.certifications.map((c, i) => {
+                const card = cards.find(
+                  (item) => item.org === c.org && item.track === c.track,
+                );
+                return (
+                  <li
+                    key={i}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink"
+                  >
+                    <span>{certificationLabel(c, t)}</span>
+                    {card && (
+                      <StatePill
+                        tone={CERT_TONE[card.state]}
+                        label={certStateLabel(card.state, t)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Section>
+      </div>
+    </Card>
   );
 }

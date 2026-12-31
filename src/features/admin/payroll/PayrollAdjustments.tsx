@@ -9,6 +9,7 @@ import {
 } from './payrollApi';
 import { errorText, formatMoney, parseAmount } from './payrollFormat';
 import type { PayrollPeriodDetail } from './types';
+import { isAffiliated } from '@/lib/instructorType';
 
 export function PayrollAdjustments({
   detail,
@@ -106,6 +107,7 @@ function AdjustmentForm({ periodId }: { periodId: string }) {
     amount: parsed === null ? t.payroll.adjustmentAmountInvalid : undefined,
   };
   const options = (instructors.data ?? [])
+    .filter(isAffiliated)
     .map((i) => ({
       id: i.id,
       name: localizeField(i.displayNameEn, i.displayNameZh, locale) || i.email,

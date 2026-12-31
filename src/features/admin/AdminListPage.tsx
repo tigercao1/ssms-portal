@@ -31,6 +31,8 @@ import {
   type InstructorFilterState,
 } from './InstructorFilters';
 import { InstructorExportDialog } from './InstructorExportDialog';
+import { InstructorTypeBadge } from './InstructorTypeBadge';
+import { isNonAffiliated } from '@/lib/instructorType';
 import type { AdminInstructorRecord } from '@/lib/types';
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -61,6 +63,7 @@ export function AdminListPage() {
     q,
     stages: filters.stages,
     calendarConnected: filters.calendar,
+    instructorType: filters.type,
     page,
   });
   const instructors = results.data?.instructors ?? [];
@@ -86,6 +89,7 @@ export function AdminListPage() {
             out.delete('stage');
             for (const stage of next.filters.stages) out.append('stage', stage);
             set('calendar', next.filters.calendar?.toString());
+            set('type', next.filters.type);
           }
           if (next.page !== undefined) {
             if (next.page > 1) out.set('page', String(next.page));
@@ -198,6 +202,7 @@ export function AdminListPage() {
                     <th className="px-4 py-3 font-medium">
                       {t.admin.colEmail}
                     </th>
+                    <th className="px-4 py-3 font-medium">{t.admin.colType}</th>
                     <th className="px-4 py-3 font-medium">
                       {t.admin.colStatus}
                     </th>
@@ -228,10 +233,15 @@ export function AdminListPage() {
                         {row.email}
                       </td>
                       <td className="px-4 py-3">
+                        <InstructorTypeBadge
+                          instructorType={row.instructorType}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
                         <RowStatus row={row} />
                       </td>
                       <td className="px-4 py-3">
-                        <CalendarStatus connected={row.calendarConnected} />
+                        <CalendarStatus row={row} />
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-slate">
                         {formatDate(row.insertedAt, locale)}
@@ -260,8 +270,14 @@ export function AdminListPage() {
                       {row.email}
                     </span>
                     <div className="flex items-center gap-2 text-xs text-slate">
+                      {t.admin.colType}
+                      <InstructorTypeBadge
+                        instructorType={row.instructorType}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-slate">
                       {t.admin.colCalendar}
-                      <CalendarStatus connected={row.calendarConnected} />
+                      <CalendarStatus row={row} />
                     </div>
                     <span className="font-mono text-xs text-slate">
                       {formatDate(row.insertedAt, locale)}
@@ -301,16 +317,23 @@ export function AdminListPage() {
 }
 
 function RowStatus({ row }: { row: AdminInstructorRecord }) {
-  return row.stage ? (
-    <StagePill stage={row.stage} />
-  ) : (
-    <StatusPill status={row.approvalStatus} isActive={row.isActive} />
-  );
+  const t = useT();
+  if (row.stage) return <StagePill stage={row.stage} />;
+  if (isNonAffiliated(row) && row.approvalStatus === 'approved' && row.isActive)
+    return (
+      <DotPill
+        color="var(--status-approved)"
+        textClass="text-status-approved"
+        label={t.admin.stageOnboardingComplete}
+      />
+    );
+  return <StatusPill status={row.approvalStatus} isActive={row.isActive} />;
 }
 
-function CalendarStatus({ connected }: { connected: boolean }) {
+function CalendarStatus({ row }: { row: AdminInstructorRecord }) {
   const t = useT();
-  return connected ? (
+  if (isNonAffiliated(row)) return <span className="text-slate">—</span>;
+  return row.calendarConnected ? (
     <DotPill
       color="var(--status-approved)"
       textClass="text-status-approved"

@@ -14,6 +14,8 @@ import type {
   DocumentLanguage,
   DocumentReviewItem,
   Field,
+  MissingBasic,
+  MyChecklist,
   PublishRequest,
   Template,
   TemplateCreate,
@@ -56,6 +58,7 @@ export interface DocumentsMockState {
   meApprovalStatus: 'approved' | 'pending' | 'rejected';
   meIsActive: boolean;
   meCerts: { org: CertOrg; track: CertTrack; level: number }[];
+  meMissingBasics: MissingBasic[];
   uploadedSources: Map<string, ArrayBuffer>;
   uploadedCerts: Map<string, ArrayBuffer>;
   reminded: string[];
@@ -85,6 +88,7 @@ export function createDocumentsState(
       { org: 'csia', track: 'regular', level: 3 },
       { org: 'casi', track: 'park', level: 2 },
     ],
+    meMissingBasics: [],
     uploadedSources: new Map(),
     uploadedCerts: new Map(),
     reminded: [],
@@ -1018,8 +1022,8 @@ export function documentsHandlers(
       },
     ),
 
-    http.get(`${A}/me/documents`, () =>
-      HttpResponse.json(
+    http.get(`${A}/me/documents`, () => {
+      const checklist: MyChecklist =
         !state.meIsActive || state.meApprovalStatus === 'rejected'
           ? {
               season: state.season,
@@ -1047,9 +1051,13 @@ export function documentsHandlers(
                   (u) => u.instructorId === state.meInstructorId,
                 ),
                 state.season,
-              ),
-      ),
-    ),
+              );
+      return HttpResponse.json({
+        ...checklist,
+        complete: checklist.complete && state.meMissingBasics.length === 0,
+        missingBasics: state.meMissingBasics,
+      });
+    }),
     http.get(`${A}/me/documents/:assignmentId`, ({ params, request }) => {
       if (!state.meIsActive) return deactivated();
       if (state.meApprovalStatus !== 'approved')

@@ -26,6 +26,7 @@ import {
   validateLegalName,
   type LegalNameErrors,
 } from './LegalNameFields';
+import { isNonAffiliated } from '@/lib/instructorType';
 import type {
   InstructorProfile,
   RefItem,
@@ -102,6 +103,9 @@ export function EditProfilePage() {
         <Spinner className="h-7 w-7" />
       </div>
     );
+
+  if (isNonAffiliated(profile))
+    return <BasicForm profile={profile} navigate={navigate} update={update} />;
 
   return <Form profile={profile} navigate={navigate} update={update}
     t={t} locations={locations.data ?? []} langs={langs.data ?? []}
@@ -297,22 +301,111 @@ function Form({
         </div>
       </Card>
 
-      {/* Sticky save bar */}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-grey/60 bg-surface/95 px-4 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => navigate('/profile')}
-          >
-            {t.common.cancel}
-          </Button>
-          <Button type="submit" loading={update.isPending}>
-            {t.profile.saveChanges}
-          </Button>
-        </div>
-      </div>
+      <SaveBar navigate={navigate} pending={update.isPending} />
+    </form>
+  );
+}
 
+function SaveBar({
+  navigate,
+  pending,
+}: {
+  navigate: ReturnType<typeof useNavigate>;
+  pending: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-grey/60 bg-surface/95 px-4 py-3 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
+        <Button type="button" variant="ghost" onClick={() => navigate('/profile')}>
+          {t.common.cancel}
+        </Button>
+        <Button type="submit" loading={pending}>
+          {t.profile.saveChanges}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BasicForm({
+  profile,
+  navigate,
+  update,
+}: {
+  profile: InstructorProfile;
+  navigate: ReturnType<typeof useNavigate>;
+  update: ReturnType<typeof useUpdateProfile>;
+}) {
+  const t = useT();
+  const initial = useMemo(() => toDraft(profile), [profile]);
+  const [dateOfBirth, setDateOfBirth] = useState(initial.dateOfBirth);
+  const [certifications, setCertifications] = useState(initial.certifications);
+  const [legalName, setLegalName] = useState(() => toLegalNameDraft(profile));
+  const [legalNameErrors, setLegalNameErrors] = useState<LegalNameErrors>({
+    firstName: null,
+    lastName: null,
+  });
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const nextLegalNameErrors = validateLegalName(
+      legalName,
+      profile,
+      t.validation.required,
+    );
+    setLegalNameErrors(nextLegalNameErrors);
+    if (nextLegalNameErrors.firstName || nextLegalNameErrors.lastName) return;
+    await update.mutateAsync({
+      ...changedLegalName(legalName, profile),
+      dateOfBirth: dateOfBirth || null,
+      certifications,
+    });
+    navigate('/profile');
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-6 pb-24">
+      <h1 className="text-3xl">{t.profile.editTitle}</h1>
+      {update.isError && <Banner tone="error">{t.errors.generic}</Banner>}
+
+      <Card className="flex flex-col gap-4">
+        <h2 className="text-lg">{t.profile.basicsSection}</h2>
+        <LegalNameFields
+          value={legalName}
+          saved={profile}
+          errors={legalNameErrors}
+          onChange={setLegalName}
+        />
+        <div className="sm:max-w-xs">
+          <Field label={t.profile.dateOfBirth} hint={t.profile.dobHint}>
+            {(p) => (
+              <Input
+                {...p}
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-navy">{t.auth.email}</span>
+          <span data-private className="font-mono text-sm text-ink">
+            {profile.email}
+          </span>
+          <p className="text-xs text-slate">{t.profile.emailReadonly}</p>
+        </div>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-lg">{t.profile.certifications}</h2>
+        <p className="text-sm text-slate">{t.profile.certsHintBasic}</p>
+        <CertEditor value={certifications} onChange={setCertifications} />
+      </Card>
+
+      <SaveBar navigate={navigate} pending={update.isPending} />
     </form>
   );
 }

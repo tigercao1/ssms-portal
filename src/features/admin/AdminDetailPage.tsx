@@ -20,15 +20,24 @@ import {
   useAdminUserRole,
   useSetActivation,
   useSetApproval,
+  upcomingClassesCount,
   useSetDisplayOrder,
+  useSetInstructorType,
   useSetRole,
 } from './api';
+import { InstructorTypeBadge } from './InstructorTypeBadge';
+import { isNonAffiliated } from '@/lib/instructorType';
+import type { Messages } from '@/i18n/core/types';
 import { AdminProfileEditor } from './AdminProfileEditor';
 import { ShopifyInstructorPanel } from './ShopifyInstructorPanel';
 import { InstructorCalendarCard } from './InstructorCalendarCard';
 import { InstructorEmailCard } from './InstructorEmailCard';
 import { InstructorDocumentsSection } from '@/features/documents/admin/InstructorDocumentsSection';
-import type { AdminInstructorRecord, UserRole } from '@/lib/types';
+import type {
+  AdminInstructorRecord,
+  InstructorType,
+  UserRole,
+} from '@/lib/types';
 
 /** W2.8–W2.12 — admin instructor detail + actions rail. */
 export function AdminDetailPage() {
@@ -61,7 +70,10 @@ export function AdminDetailPage() {
         <Link to="/admin/instructors" className="text-sm text-navy hover:underline">
           ← {t.admin.listTitle}
         </Link>
-        <StatusPill status={rec.approvalStatus} isActive={rec.isActive} />
+        <div className="flex items-center gap-2">
+          <InstructorTypeBadge instructorType={rec.instructorType} />
+          <StatusPill status={rec.approvalStatus} isActive={rec.isActive} />
+        </div>
       </div>
 
       <div data-private className="flex flex-col gap-1">
@@ -71,7 +83,12 @@ export function AdminDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         {profile.data ? (
-          <AdminProfileEditor instructorId={rec.id} profile={profile.data} />
+          <AdminProfileEditor
+            key={rec.instructorType ?? 'affiliated'}
+            instructorId={rec.id}
+            profile={profile.data}
+            basic={isNonAffiliated(rec)}
+          />
         ) : (
           <Card>
             <Banner tone="error">{t.errors.generic}</Banner>
@@ -94,6 +111,7 @@ export function AdminDetailPage() {
 /** W2.9–W2.11 — approve/reject, activate/deactivate, role change. */
 function ActionsRail({ rec }: { rec: AdminInstructorRecord }) {
   const t = useT();
+  const basic = isNonAffiliated(rec);
   const approval = useSetApproval(rec.id);
   const [reason, setReason] = useState('');
 
@@ -143,11 +161,12 @@ function ActionsRail({ rec }: { rec: AdminInstructorRecord }) {
         <VisibilityAction rec={rec} />
       </Card>
 
+      <InstructorTypeCard rec={rec} />
       <InstructorEmailCard rec={rec} />
-      <DisplayOrderCard rec={rec} />
-      <InstructorCalendarCard instructorId={rec.id} />
+      {!basic && <DisplayOrderCard rec={rec} />}
+      {!basic && <InstructorCalendarCard instructorId={rec.id} />}
       <RoleCard authUserId={rec.authUserId} />
-      <ShopifyInstructorPanel instructorId={rec.id} />
+      {!basic && <ShopifyInstructorPanel instructorId={rec.id} />}
     </div>
   );
 }
@@ -191,13 +210,20 @@ function VisibilityAction({ rec }: { rec: AdminInstructorRecord }) {
 
   if (rec.isActive && rec.approvalStatus !== 'approved') return null;
   const goOnline = !rec.isActive;
+  const basic = isNonAffiliated(rec);
 
   return (
     <div className="flex flex-col gap-2 border-t border-grey/40 pt-3">
       {confirming ? (
         <>
           <p className="text-sm text-navy">
-            {goOnline ? t.admin.putOnlineConfirm : t.admin.takeOfflineConfirm}
+            {goOnline
+              ? basic
+                ? t.admin.putOnlineConfirmBasic
+                : t.admin.putOnlineConfirm
+              : basic
+                ? t.admin.takeOfflineConfirmBasic
+                : t.admin.takeOfflineConfirm}
           </p>
           <div className="flex gap-2">
             <Button
@@ -226,6 +252,82 @@ function VisibilityAction({ rec }: { rec: AdminInstructorRecord }) {
       )}
       {activation.isError && <Banner tone="error">{t.errors.generic}</Banner>}
     </div>
+  );
+}
+
+function upcomingClassesText(count: number, t: Messages): string {
+  return count === 1
+    ? t.admin.typeUpcomingClassesOne
+    : t.admin.typeUpcomingClassesMany.replace('{count}', String(count));
+}
+
+function InstructorTypeCard({ rec }: { rec: AdminInstructorRecord }) {
+  const t = useT();
+  const setType = useSetInstructorType(rec.id);
+  const [confirming, setConfirming] = useState(false);
+  const basic = isNonAffiliated(rec);
+  const target: InstructorType = basic ? 'affiliated' : 'non_affiliated';
+  const upcoming = upcomingClassesCount(setType.error);
+
+  function cancel() {
+    setConfirming(false);
+    setType.reset();
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg">{t.admin.typeSection}</h2>
+        <InstructorTypeBadge instructorType={rec.instructorType} />
+      </div>
+      <p className="text-sm text-slate">
+        {basic ? t.admin.typeNonAffiliatedHint : t.admin.typeAffiliatedHint}
+      </p>
+      {confirming ? (
+        <>
+          <p className="text-sm text-navy">
+            {basic
+              ? t.admin.typeToAffiliatedConfirm
+              : t.admin.typeToNonAffiliatedConfirm}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              loading={setType.isPending}
+              onClick={() =>
+                setType.mutate(target, {
+                  onSuccess: () => setConfirming(false),
+                })
+              }
+            >
+              {t.admin.confirm}
+            </Button>
+            <Button variant="ghost" onClick={cancel}>
+              {t.common.cancel}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setType.reset();
+            setConfirming(true);
+          }}
+        >
+          {basic ? t.admin.typeToAffiliated : t.admin.typeToNonAffiliated}
+        </Button>
+      )}
+      {setType.isError && (
+        <Banner tone="error">
+          {upcoming === null
+            ? t.errors.generic
+            : upcomingClassesText(upcoming, t)}
+        </Banner>
+      )}
+      {setType.isSuccess && (
+        <Banner tone="approved">{t.admin.actionDone}</Banner>
+      )}
+    </Card>
   );
 }
 

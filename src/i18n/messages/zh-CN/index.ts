@@ -76,6 +76,12 @@ export const zhCN: Messages = {
     rateLimited: '邮件发送过于频繁，请稍等一分钟后再试。',
     resendIn: '{seconds} 秒后可重新发送',
     resendInMinutes: '{minutes} 分钟后可重新发送',
+    instructorTypeLegend: '您与我们的合作方式',
+    typeAffiliated: '我为本校授课',
+    typeAffiliatedHint: '您为 SSnow 授课。',
+    typeNonAffiliated: '我只使用私课投保',
+    typeNonAffiliatedHint:
+      '您不为 SSnow 授课。您自己教私课，并通过我们的私课投保为这些课程上保险。',
   },
   activation: {
     verifyingTitle: '正在激活您的账户…',
@@ -223,6 +229,12 @@ export const zhCN: Messages = {
     slotUploadPhoto: '上传照片',
     slotReplacePhoto: '更换照片',
     slotRemovePhoto: '移除照片',
+    pendingBannerBasic:
+      '您的资料正在审核中。您可以继续编辑，管理员通过后即可开始填写入职资料。',
+    inactiveBannerBasic: '您的账户已停用。',
+    basicsSection: '基本信息',
+    certsHintBasic: '添加您持有的每项认证。会员卡请在“入职资料”页面上传。',
+    membershipCards: '会员卡',
   },
   goLive: {
     livePill: '已上线',
@@ -290,6 +302,8 @@ export const zhCN: Messages = {
       '用于 SSMS 发送的邮件，也是填写简介时的默认语言。如需切换网站语言，请使用页面顶部的语言切换。',
     account: '账户',
     signedInAs: '当前登录',
+    preferredLanguageHintBasic:
+      '用于 SSMS 发送的邮件。如需切换本平台的语言，请使用页面顶部的语言切换。',
   },
   employmentLetter: {
     title: '合作证明',
@@ -398,6 +412,27 @@ export const zhCN: Messages = {
     editingName: '正在编辑 {name}',
     displayOrder: '显示顺序（数字越小越靠前）',
     displayOrderInvalid: '请输入 0 或更大的整数，或留空。',
+    colType: '类型',
+    typeAffiliated: '本校教练',
+    typeNonAffiliated: '非本校教练',
+    typeSection: '教练类型',
+    typeAffiliatedHint: '为 SSnow 授课：完整资料、网站展示、排课和工资。',
+    typeNonAffiliatedHint: '不为 SSnow 授课，只使用我们的私课投保。',
+    typeToNonAffiliated: '改为非本校教练',
+    typeToAffiliated: '改为本校教练',
+    typeToNonAffiliatedConfirm:
+      '确定改为非本校教练？其资料将从网站和 Shopify 下架，之后不能再为其排课或设置新的课时费。对方将看不到“课程与工资”、合作证明和收入明细，但保留入职资料和私课投保。不会删除任何数据：照片、简介、课程、工资和已签署的文件只是被隐藏，尚未支付的过往课程仍保留在工资结算中。改回本校教练后，一切都会重新显示。',
+    typeToAffiliatedConfirm:
+      '确定改为本校教练？对方将重新获得完整资料、“课程与工资”、合作证明和收入明细，之前的数据都会恢复。可以为其排课，资料填写完整后会在网站上展示。',
+    typeUpcomingClassesOne:
+      '该教练还有 1 节即将开始的课程。请先取消该课程或改派给其他教练，然后再试。',
+    typeUpcomingClassesMany:
+      '该教练还有 {count} 节即将开始的课程。请先取消这些课程或改派给其他教练，然后再试。',
+    takeOfflineConfirmBasic:
+      '确定下线该教练？重新上线前，对方无法使用入职资料和私课投保，并会收到邮件通知。',
+    putOnlineConfirmBasic:
+      '确定重新上线该教练？对方将重新可以使用入职资料和私课投保。',
+    stageOnboardingComplete: '入职资料已完成',
   },
   instructorExport: {
     open: '导出 CSV',
@@ -2002,6 +2037,16 @@ export const zhCN: Messages = {
     deactivatedTitle: '您的资料已下线',
     deactivatedBody:
       '下线期间无法签署文件或上传会员卡。过往课程和工资仍可在“课程与工资”中查看。',
+    missingBasicsTitle: '还缺少一些信息',
+    missingBasicsBody: '开放私课投保前，我们还需要{fields}。',
+    basicLegalName: '法定姓名',
+    basicDateOfBirth: '出生日期',
+    basicMembershipCard: '一张会员卡',
+    deactivatedBodyBasic: '停用期间无法签署文件或上传会员卡。',
+    documentsComingTitle: '您的文件即将发送',
+    documentsComingBody: '安全文件发给您后会显示在这里，目前无需您做任何事。',
+    documentsComingBodyElsewhere:
+      '安全文件发给您后会显示在“入职资料”页面，目前无需您做任何事。',
   },
   signer: {
     signatureTitle: '您的签名',

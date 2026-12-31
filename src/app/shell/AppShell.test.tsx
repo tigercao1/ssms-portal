@@ -13,10 +13,11 @@ import {
   useNavigate,
   type NavigateFunction,
 } from 'react-router-dom';
+import { focusManager } from '@tanstack/react-query';
 import { AppShell } from './AppShell';
 import { renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
-import { fakeAdminList, server } from '@/test/msw';
+import { fakeAdminList, fakeProfile, server } from '@/test/msw';
 import {
   createDocumentsState,
   documentsHandlers,
@@ -495,6 +496,7 @@ describe('AppShell instructor nav', () => {
 
   it('lists Lessons & pay right after Onboarding', async () => {
     renderInstructorShell('approved');
+    await screen.findByRole('link', { name: 'Lessons & pay' });
     const links = within(
       screen.getByRole('navigation', { name: 'Instructor' }),
     ).getAllByRole('link');
@@ -551,10 +553,9 @@ describe('AppShell instructor nav', () => {
   it('labels Lessons & pay in Chinese', async () => {
     localStorage.setItem('ssms.locale', 'zh-CN');
     renderInstructorShell('approved');
-    expect(screen.getByRole('link', { name: '课程与工资' })).toHaveAttribute(
-      'href',
-      '/lessons',
-    );
+    expect(
+      await screen.findByRole('link', { name: '课程与工资' }),
+    ).toHaveAttribute('href', '/lessons');
   });
 
   it('locks Lesson insurance while pending or rejected', async () => {
@@ -623,6 +624,90 @@ describe('AppShell instructor nav', () => {
     expect(
       screen.queryByText('Locked until your profile is approved'),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows no Lessons & pay to a non-affiliated instructor, even while the profile loads', async () => {
+    let releaseProfile = () => {};
+    const profileReady = new Promise<void>((resolve) => {
+      releaseProfile = resolve;
+    });
+    server.use(
+      http.get(`${API}/me/instructor`, async () => {
+        await profileReady;
+        return HttpResponse.json({
+          ...fakeProfile,
+          instructorType: 'non_affiliated',
+        });
+      }),
+    );
+    renderInstructorShell('approved');
+    await screen.findByRole('link', { name: 'Onboarding' });
+    const nav = screen.getByRole('navigation', { name: 'Instructor' });
+    expect(
+      within(nav).queryByRole('link', { name: /Lessons & pay/ }),
+    ).not.toBeInTheDocument();
+
+    releaseProfile();
+    await waitFor(() =>
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((l) => l.getAttribute('href')),
+      ).toEqual([
+        '/profile',
+        '/onboarding',
+        '/insurance',
+        '/students',
+        '/settings',
+      ]),
+    );
+  });
+
+  it('updates the tabs when a refetch brings a type changed by an admin', async () => {
+    let instructorType = 'affiliated';
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType }),
+      ),
+    );
+    renderInstructorShell('approved');
+    const nav = screen.getByRole('navigation', { name: 'Instructor' });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+
+    instructorType = 'non_affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(
+        within(nav).queryByRole('link', { name: /Lessons & pay/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    instructorType = 'affiliated';
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await within(nav).findByRole('link', { name: 'Lessons & pay' }),
+    ).toBeInTheDocument();
+    act(() => focusManager.setFocused(undefined));
+  });
+
+  it('treats a profile without a type as one of ours', async () => {
+    server.use(
+      http.get(`${API}/me/instructor`, () =>
+        HttpResponse.json({ ...fakeProfile, instructorType: undefined }),
+      ),
+    );
+    renderInstructorShell('approved');
+    expect(
+      await screen.findByRole('link', { name: 'Lessons & pay' }),
+    ).toHaveAttribute('href', '/lessons');
   });
 });
 

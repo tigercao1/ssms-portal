@@ -1113,6 +1113,36 @@ describe('BookLessonPage', () => {
     expect(screen.getByText('Try another date.')).toBeInTheDocument();
   });
 
+  it('offers no non-affiliated instructor for a past lesson', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/admin/instructors`, () =>
+        HttpResponse.json([
+          ...fakeAdminList,
+          {
+            ...fakeAdminList[0],
+            id: 'inst-nia',
+            displayNameEn: 'Nia Basin',
+            instructorType: 'non_affiliated',
+          },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<BookLessonPage />);
+    await pickLily(user);
+    await user.click(screen.getByRole('button', { name: 'Add a past lesson' }));
+    const picker = await screen.findByLabelText('Instructor');
+    await waitFor(() =>
+      expect(
+        within(picker).getByRole('option', { name: 'Jane Snow' }),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(picker).queryByRole('option', { name: 'Nia Basin' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('adds a past lesson with a status and without the calendar by default', async () => {
     const recorded = serve();
     server.use(

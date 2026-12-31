@@ -80,6 +80,12 @@ export const en: Messages = {
       'Too many emails were requested. Please wait a minute and try again.',
     resendIn: 'Resend in {seconds}s',
     resendInMinutes: 'Resend in {minutes} min',
+    instructorTypeLegend: 'How do you work with us?',
+    typeAffiliated: 'I teach for the school',
+    typeAffiliatedHint: 'You teach lessons for SSnow.',
+    typeNonAffiliated: 'I only use the lesson insurance',
+    typeNonAffiliatedHint:
+      "You don't teach for SSnow. You teach your own private lessons and insure them with our lesson insurance.",
   },
   activation: {
     verifyingTitle: 'Activating your account…',
@@ -235,6 +241,13 @@ export const en: Messages = {
     slotUploadPhoto: 'Upload photo',
     slotReplacePhoto: 'Replace photo',
     slotRemovePhoto: 'Remove photo',
+    pendingBannerBasic:
+      'Your profile is pending review. You can keep editing. Onboarding opens once an admin approves it.',
+    inactiveBannerBasic: 'Your account is deactivated.',
+    basicsSection: 'Basic information',
+    certsHintBasic:
+      'Add each certification you hold. You upload its membership card on the Onboarding page.',
+    membershipCards: 'Membership cards',
   },
   goLive: {
     livePill: 'Live',
@@ -307,6 +320,8 @@ export const en: Messages = {
       'Used for emails from SSMS and as the starting language for your bio. To change the website language, use the language switch in the header.',
     account: 'Account',
     signedInAs: 'Signed in as',
+    preferredLanguageHintBasic:
+      'Used for emails from SSMS. To change the language of this portal, use the language switch in the header.',
   },
   employmentLetter: {
     title: 'Letter of engagement',
@@ -425,6 +440,29 @@ export const en: Messages = {
     editingName: 'Editing {name}',
     displayOrder: 'Display order (lower shows first)',
     displayOrderInvalid: 'Enter a whole number, 0 or more, or leave it empty.',
+    colType: 'Type',
+    typeAffiliated: 'Our instructor',
+    typeNonAffiliated: 'Non-affiliated',
+    typeSection: 'Instructor type',
+    typeAffiliatedHint:
+      'Teaches for SSnow: full profile, website listing, booking and pay.',
+    typeNonAffiliatedHint:
+      "Doesn't teach for SSnow. Uses our lesson insurance only.",
+    typeToNonAffiliated: 'Change to non-affiliated',
+    typeToAffiliated: 'Change to our instructor',
+    typeToNonAffiliatedConfirm:
+      'Change this person to non-affiliated? They come off the website and Shopify, and they can no longer be booked or given a new pay rate. They no longer see Lessons & pay, the letter of engagement or earnings statements. They keep onboarding and lesson insurance. Nothing is deleted: their photo, bio, lessons, pay and signed documents are only hidden, and past lessons not yet paid stay in payroll. Changing them back shows everything again.',
+    typeToAffiliatedConfirm:
+      'Change this person to our instructor? They get the full profile, Lessons & pay, the letter of engagement and earnings statements again, with everything they had before. They can be booked, and their profile goes on the website once it is complete.',
+    typeUpcomingClassesOne:
+      'They still have 1 upcoming class. Cancel it or give it to another instructor, then try again.',
+    typeUpcomingClassesMany:
+      'They still have {count} upcoming classes. Cancel them or give them to other instructors, then try again.',
+    takeOfflineConfirmBasic:
+      'Take this person offline? They lose onboarding and lesson insurance until you put them back online, and they are notified by email.',
+    putOnlineConfirmBasic:
+      'Put this person back online? Onboarding and lesson insurance open for them again.',
+    stageOnboardingComplete: 'Onboarding complete',
   },
   instructorExport: {
     open: 'Export CSV',
@@ -2123,6 +2161,18 @@ export const en: Messages = {
     deactivatedTitle: 'Your profile is deactivated',
     deactivatedBody:
       "You can't sign documents or upload membership cards while deactivated. Your past lessons and pay are still under Lessons & pay.",
+    missingBasicsTitle: 'A few details are missing',
+    missingBasicsBody: 'To open lesson insurance, we still need {fields}.',
+    basicLegalName: 'your legal name',
+    basicDateOfBirth: 'your date of birth',
+    basicMembershipCard: 'a membership card',
+    deactivatedBodyBasic:
+      "You can't sign documents or upload membership cards while deactivated.",
+    documentsComingTitle: 'Your documents are on the way',
+    documentsComingBody:
+      'Your safety documents will appear here once they are sent to you. Nothing is needed from you for now.',
+    documentsComingBodyElsewhere:
+      'Your safety documents will appear on the Onboarding page once they are sent to you. Nothing is needed from you for now.',
   },
   signer: {
     signatureTitle: 'Your signature',

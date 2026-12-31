@@ -38,6 +38,7 @@ import {
 } from './bookingRules';
 import type { CardGap, CardMode, DraftCard, DraftError } from './bookingDrafts';
 import type { BookableStatus } from './types';
+import { isAffiliated } from '@/lib/instructorType';
 
 type Patch = Partial<Omit<DraftCard, 'id'>>;
 
@@ -742,6 +743,7 @@ function PastFields({
   const { locale } = useLocale();
   const instructors = useAdminInstructors({});
   const options = (instructors.data ?? [])
+    .filter(isAffiliated)
     .map((i) => ({
       id: i.id,
       nameEn: i.displayNameEn || i.email,

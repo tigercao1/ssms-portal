@@ -7,6 +7,7 @@ import { LangSwitch } from '@/components/LangSwitch';
 import { cn } from '@/lib/cn';
 import { useMyChecklist } from '@/features/documents/onboarding/queries';
 import { useOwnInstructorRecord } from '@/features/admin/ownInstructor';
+import { useIsNonAffiliated } from '@/features/instructor/api';
 import { BugReportButton } from '@/features/bugReports/BugReportButton';
 import { AdminNavGroups } from './AdminNavGroups';
 import { ADMIN_DASHBOARD } from './adminNav';
@@ -30,7 +31,12 @@ export function AppShell() {
   const checklist = useMyChecklist({
     enabled: !isAdmin || hasOwnInstructorPages,
   });
-  const instructorItems = instructorNavItems(checklist.data, t);
+  const instructorType = useIsNonAffiliated({
+    enabled: !isAdmin || hasOwnInstructorPages,
+  });
+  const instructorItems = instructorNavItems(checklist.data, t, {
+    showLessons: instructorType.known && !instructorType.nonAffiliated,
+  });
 
   const closeMenu = () => setOpen(false);
 
