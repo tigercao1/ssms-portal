@@ -129,7 +129,7 @@ export function OnboardingCard({
   const basicsGaps = missingBasicsFields(data.missingBasics, t, locale);
   const awaitingDocuments = data.missingBasics?.includes('documents') ?? false;
   if (empty && !readiness && !basicsGaps && !awaitingDocuments) return null;
-  const counts = checklistProgress(data.items);
+  const counts = checklistProgress(data.items, data.missingBasics);
   const progress = progressText(counts, t);
   const toDoBody = empty
     ? t.onboarding.cardEmptyToDoBody

@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import type {
   AllowedAvatarMime,
@@ -32,6 +38,59 @@ export function useMyProfile({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
     refetchOnWindowFocus: 'always',
   });
+}
+
+export function isTypeRefusal(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 403) return false;
+  const body = error.body as { reason?: unknown; code?: unknown } | undefined;
+  return body?.reason === 'non_affiliated' || body?.code === 'non_affiliated';
+}
+
+function refetchProfile(qc: QueryClient) {
+  void qc.refetchQueries(
+    { queryKey: PROFILE_KEY, exact: true },
+    { cancelRefetch: false },
+  );
+}
+
+export function useProfileFollowsType({
+  enabled,
+  pathname,
+}: {
+  enabled: boolean;
+  pathname: string;
+}) {
+  const qc = useQueryClient();
+  const lastPathname = useRef(pathname);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onError = (error: unknown) => {
+      if (
+        isTypeRefusal(error) &&
+        !isNonAffiliated(qc.getQueryData<InstructorProfile>(PROFILE_KEY))
+      )
+        refetchProfile(qc);
+    };
+    const stopQueries = qc.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error')
+        onError(event.action.error);
+    });
+    const stopMutations = qc.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error')
+        onError(event.action.error);
+    });
+    return () => {
+      stopQueries();
+      stopMutations();
+    };
+  }, [enabled, qc]);
+
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    if (enabled) refetchProfile(qc);
+  }, [enabled, pathname, qc]);
 }
 
 export function useMyCalendarStatus(enabled: boolean) {
