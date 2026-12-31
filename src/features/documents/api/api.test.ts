@@ -569,6 +569,7 @@ describe('/me requests for a rejected instructor', () => {
       lockReason: 'rejected',
       complete: false,
       items: [],
+      missingBasics: [],
     });
     const forbidden = { status: 403, body: { reason: 'rejected' } };
     await expect(getMyDocument('asg-waiver')).rejects.toMatchObject(forbidden);
@@ -585,6 +586,7 @@ describe('/me requests for a deactivated instructor', () => {
       lockReason: 'deactivated',
       complete: false,
       items: [],
+      missingBasics: [],
     });
     const forbidden = { status: 403, body: { reason: 'deactivated' } };
     await expect(getMyDocument('asg-waiver')).rejects.toMatchObject(forbidden);

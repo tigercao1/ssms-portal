@@ -10,6 +10,7 @@ import { RouteErrorPage } from '@/app/shell/RouteErrorPage';
 import { ProfileViewPage } from '@/features/instructor/ProfileViewPage';
 import { EditProfilePage } from '@/features/instructor/EditProfilePage';
 import { SettingsPage } from '@/features/instructor/SettingsPage';
+import { AffiliatedOnly } from '@/features/instructor/AffiliatedOnly';
 import { OnboardingPage } from '@/features/documents/onboarding/OnboardingPage';
 import { OnboardingDocumentPage } from '@/features/documents/onboarding/OnboardingDocumentPage';
 import { LessonsPayPage } from '@/features/lessons/LessonsPayPage';
@@ -98,7 +99,14 @@ export const router = createBrowserRouter([
               { path: '/insurance', element: <InsurancePage /> },
               { path: '/insurance/new', element: <InsurancePage /> },
               { path: '/insurance/new/review', element: <InsurancePage /> },
-              { path: '/lessons', element: <LessonsPayPage /> },
+              {
+                path: '/lessons',
+                element: (
+                  <AffiliatedOnly>
+                    <LessonsPayPage />
+                  </AffiliatedOnly>
+                ),
+              },
               { path: '/students', element: <MyStudentsPage /> },
               { path: '/settings', element: <SettingsPage /> },
 

@@ -104,6 +104,46 @@ describe('OnboardingPage', () => {
     ).toHaveAttribute('href', '/onboarding/asg-waiver');
   });
 
+  it('names the missing basics and does not call the checklist done', async () => {
+    state.meCerts = [{ org: 'csia', track: 'carving', level: 1 }];
+    state.assignments = [];
+    state.meMissingBasics = ['legalName', 'dateOfBirth'];
+    renderWithProviders(<OnboardingPage />);
+    const banner = (await screen.findByText('A few details are missing'))
+      .closest('[role="status"]') as HTMLElement;
+    expect(banner).toHaveTextContent(
+      'To open lesson insurance, we still need your legal name and your date of birth.',
+    );
+    expect(
+      within(banner).getByRole('link', { name: 'Edit profile' }),
+    ).toHaveAttribute('href', '/profile/edit');
+    expect(
+      screen.queryByText('All required items are done.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names a missing membership card while the profile is in review', async () => {
+    state.meApprovalStatus = 'pending';
+    state.meMissingBasics = ['membershipCard'];
+    renderWithProviders(<OnboardingPage />);
+    expect(
+      await screen.findByText(
+        'To open lesson insurance, we still need an approved membership card.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Your profile is being reviewed'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no basics banner for our instructors', async () => {
+    renderWithProviders(<OnboardingPage />);
+    await screen.findByText('Membership cards');
+    expect(
+      screen.queryByText('A few details are missing'),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows every certification state with the right action', async () => {
     renderWithProviders(<OnboardingPage />);
     await screen.findByText('Membership cards');

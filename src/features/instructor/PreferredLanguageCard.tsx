@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useT } from '@/i18n/core/I18nProvider';
 import { Banner, Card, Field, Select } from '@/components';
 import { useUpdateProfile } from './api';
+import { isNonAffiliated } from '@/lib/instructorType';
 import type { InstructorProfile, PreferredLanguage } from '@/lib/types';
 
 export function PreferredLanguageCard({
@@ -28,7 +29,11 @@ export function PreferredLanguageCard({
     <Card className="flex flex-col gap-4">
       <Field
         label={t.settings.languageLabel}
-        hint={t.settings.preferredLanguageHint}
+        hint={
+          isNonAffiliated(profile)
+            ? t.settings.preferredLanguageHintBasic
+            : t.settings.preferredLanguageHint
+        }
       >
         {(p) => (
           <Select

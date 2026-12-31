@@ -131,9 +131,11 @@ function AdminPhotoSlot({
 export function AdminProfileEditor({
   instructorId,
   profile,
+  basic = false,
 }: {
   instructorId: string;
   profile: InstructorProfile;
+  basic?: boolean;
 }) {
   const t = useT();
   const update = useAdminUpdateProfile(instructorId);
@@ -157,10 +159,11 @@ export function AdminProfileEditor({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const nextNameError = draft.displayNameEn.trim()
+    const nextNameError =
+      basic || draft.displayNameEn.trim() ? null : t.validation.required;
+    const nextAgeError = basic
       ? null
-      : t.validation.required;
-    const nextAgeError = minStudentAgeError(draft.minStudentAge, t);
+      : minStudentAgeError(draft.minStudentAge, t);
     const nextLegalNameErrors = validateLegalName(
       legalName,
       profile,
@@ -176,6 +179,15 @@ export function AdminProfileEditor({
       nextLegalNameErrors.lastName
     )
       return;
+    if (basic) {
+      update.mutate({
+        ...changedLegalName(legalName, profile),
+        dateOfBirth: draft.dateOfBirth || null,
+        preferredLanguage: draft.preferredLanguage,
+        certifications: draft.certifications,
+      });
+      return;
+    }
     update.mutate({
       ...changedLegalName(legalName, profile),
       ...draft,
@@ -190,93 +202,105 @@ export function AdminProfileEditor({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6">
       <Card className="flex flex-col gap-4">
-        <h2 className="text-lg">{t.profile.identitySection}</h2>
-        <PhotoPicker
-          profile={profile}
-          upload={upload}
-          remove={{
-            onRemove: () => removePhoto.mutate({ profilePhotoUrl: null }),
-            isPending: removePhoto.isPending,
-          }}
-        />
-        {removePhoto.isError && (
-          <Banner tone="error">{t.errors.generic}</Banner>
-        )}
-        <MorePhotos>
-          {EXTRA_PHOTO_SLOTS.map((slot) => (
-            <AdminPhotoSlot
-              key={slot}
-              instructorId={instructorId}
+        <h2 className="text-lg">
+          {basic ? t.profile.basicsSection : t.profile.identitySection}
+        </h2>
+        {!basic && (
+          <>
+            <PhotoPicker
               profile={profile}
-              slot={slot}
+              upload={upload}
+              remove={{
+                onRemove: () => removePhoto.mutate({ profilePhotoUrl: null }),
+                isPending: removePhoto.isPending,
+              }}
             />
-          ))}
-        </MorePhotos>
+            {removePhoto.isError && (
+              <Banner tone="error">{t.errors.generic}</Banner>
+            )}
+            <MorePhotos>
+              {EXTRA_PHOTO_SLOTS.map((slot) => (
+                <AdminPhotoSlot
+                  key={slot}
+                  instructorId={instructorId}
+                  profile={profile}
+                  slot={slot}
+                />
+              ))}
+            </MorePhotos>
+          </>
+        )}
         <LegalNameFields
           value={legalName}
           saved={profile}
           errors={legalNameErrors}
           onChange={setLegalName}
         />
-        <Field
-          label={t.profile.displayNameEn}
-          required
-          error={nameError ?? undefined}
-        >
-          {(p) => (
-            <Input
-              {...p}
-              maxLength={MAX_NAME}
-              value={draft.displayNameEn}
-              onChange={(e) => set('displayNameEn', e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label={t.profile.displayNameZh}>
-          {(p) => (
-            <Input
-              {...p}
-              maxLength={MAX_NAME}
-              value={draft.displayNameZh}
-              onChange={(e) => set('displayNameZh', e.target.value)}
-            />
-          )}
-        </Field>
+        {!basic && (
+          <>
+            <Field
+              label={t.profile.displayNameEn}
+              required
+              error={nameError ?? undefined}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  maxLength={MAX_NAME}
+                  value={draft.displayNameEn}
+                  onChange={(e) => set('displayNameEn', e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t.profile.displayNameZh}>
+              {(p) => (
+                <Input
+                  {...p}
+                  maxLength={MAX_NAME}
+                  value={draft.displayNameZh}
+                  onChange={(e) => set('displayNameZh', e.target.value)}
+                />
+              )}
+            </Field>
+          </>
+        )}
       </Card>
 
-      <Card className="flex flex-col gap-4">
-        <h2 className="text-lg">{t.profile.bioSection}</h2>
-        <Field
-          label={t.profile.bioEn}
-          hint={`${draft.bioEn.length}/${MAX_BIO}`}
-        >
-          {(p) => (
-            <Textarea
-              {...p}
-              rows={4}
-              maxLength={MAX_BIO}
-              value={draft.bioEn}
-              onChange={(e) => set('bioEn', e.target.value)}
-            />
-          )}
-        </Field>
-        <MachineTranslationNote model={profile.bioEnTranslatedBy} />
-        <Field
-          label={t.profile.bioZh}
-          hint={`${draft.bioZh.length}/${MAX_BIO}`}
-        >
-          {(p) => (
-            <Textarea
-              {...p}
-              rows={4}
-              maxLength={MAX_BIO}
-              value={draft.bioZh}
-              onChange={(e) => set('bioZh', e.target.value)}
-            />
-          )}
-        </Field>
-        <MachineTranslationNote model={profile.bioZhTranslatedBy} />
-      </Card>
+      {!basic && (
+        <Card className="flex flex-col gap-4">
+          <h2 className="text-lg">{t.profile.bioSection}</h2>
+          <Field
+            label={t.profile.bioEn}
+            hint={`${draft.bioEn.length}/${MAX_BIO}`}
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                rows={4}
+                maxLength={MAX_BIO}
+                value={draft.bioEn}
+                onChange={(e) => set('bioEn', e.target.value)}
+              />
+            )}
+          </Field>
+          <MachineTranslationNote model={profile.bioEnTranslatedBy} />
+          <Field
+            label={t.profile.bioZh}
+            hint={`${draft.bioZh.length}/${MAX_BIO}`}
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                rows={4}
+                maxLength={MAX_BIO}
+                value={draft.bioZh}
+                onChange={(e) => set('bioZh', e.target.value)}
+              />
+            )}
+          </Field>
+          <MachineTranslationNote model={profile.bioZhTranslatedBy} />
+        </Card>
+      )}
 
       <Card className="grid gap-4 sm:grid-cols-2">
         <h2 className="text-lg sm:col-span-2">{t.profile.detailsSection}</h2>
@@ -307,81 +331,89 @@ export function AdminProfileEditor({
         </Field>
       </Card>
 
-      <Card className="flex flex-col gap-5">
-        <h2 className="text-lg">{t.profile.teachingSection}</h2>
-        <div className="sm:max-w-xs">
-          <Field
-            label={t.profile.minStudentAge}
-            required
-            error={ageError ?? undefined}
-          >
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                inputMode="numeric"
-                required
-                min={MIN_STUDENT_AGE}
-                max={MAX_STUDENT_AGE}
-                step={1}
-                value={draft.minStudentAge}
-                onChange={(e) => set('minStudentAge', e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-navy">
-            {t.profile.locations}
-          </span>
-          <MultiSelectChips
-            options={locations.data ?? []}
-            selected={draft.teachingLocationIds}
-            onChange={(ids) => set('teachingLocationIds', ids)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-navy">
-            {t.profile.languages}
-          </span>
-          <MultiSelectChips
-            options={langs.data ?? []}
-            selected={draft.languageIds}
-            onChange={(ids) => set('languageIds', ids)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-navy">
-            {t.profile.courseLevels}
-          </span>
-          <MultiSelectChips
-            options={levels.data ?? []}
-            selected={draft.courseLevelOfferedIds}
-            onChange={(ids) => set('courseLevelOfferedIds', ids)}
-          />
-        </div>
-      </Card>
+      {!basic && (
+        <Card className="flex flex-col gap-5">
+          <h2 className="text-lg">{t.profile.teachingSection}</h2>
+          <div className="sm:max-w-xs">
+            <Field
+              label={t.profile.minStudentAge}
+              required
+              error={ageError ?? undefined}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={MIN_STUDENT_AGE}
+                  max={MAX_STUDENT_AGE}
+                  step={1}
+                  value={draft.minStudentAge}
+                  onChange={(e) => set('minStudentAge', e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-navy">
+              {t.profile.locations}
+            </span>
+            <MultiSelectChips
+              options={locations.data ?? []}
+              selected={draft.teachingLocationIds}
+              onChange={(ids) => set('teachingLocationIds', ids)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-navy">
+              {t.profile.languages}
+            </span>
+            <MultiSelectChips
+              options={langs.data ?? []}
+              selected={draft.languageIds}
+              onChange={(ids) => set('languageIds', ids)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-navy">
+              {t.profile.courseLevels}
+            </span>
+            <MultiSelectChips
+              options={levels.data ?? []}
+              selected={draft.courseLevelOfferedIds}
+              onChange={(ids) => set('courseLevelOfferedIds', ids)}
+            />
+          </div>
+        </Card>
+      )}
 
       <Card className="flex flex-col gap-5">
-        <h2 className="text-lg">{t.profile.certsSection}</h2>
+        <h2 className="text-lg">
+          {basic ? t.profile.certifications : t.profile.certsSection}
+        </h2>
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-navy">
-            {t.profile.certifications}
-          </span>
+          {!basic && (
+            <span className="text-sm font-medium text-navy">
+              {t.profile.certifications}
+            </span>
+          )}
           <CertEditor
             value={draft.certifications}
             onChange={(v) => set('certifications', v)}
           />
         </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-navy">
-            {t.profile.trainerStatus}
-          </span>
-          <TrainerEditor
-            value={draft.trainerStatus}
-            onChange={(v) => set('trainerStatus', v)}
-          />
-        </div>
+        {!basic && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-navy">
+              {t.profile.trainerStatus}
+            </span>
+            <TrainerEditor
+              value={draft.trainerStatus}
+              onChange={(v) => set('trainerStatus', v)}
+            />
+          </div>
+        )}
       </Card>
 
       {update.isError && <Banner tone="error">{t.errors.generic}</Banner>}

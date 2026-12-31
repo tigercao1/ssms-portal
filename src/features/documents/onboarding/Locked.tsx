@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n/core/I18nProvider';
 import { localizeField } from '@/i18n/core/localize';
+import type { Locale, Messages } from '@/i18n/core/types';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { certificationLabel } from '@/features/instructor/certLabels';
-import type { ChecklistItem, ChecklistLockReason } from '../api';
+import type { ChecklistItem, ChecklistLockReason, MissingBasic } from '../api';
+import { useMyChecklist } from './queries';
+import { useIsNonAffiliated } from '@/features/instructor/api';
 
 /** Padlock glyph used wherever onboarding is locked. */
 export function LockIcon({ className }: { className?: string }) {
@@ -54,8 +57,9 @@ export function lockReasonOf(error: unknown): ChecklistLockReason | null {
 /** Banner for locked onboarding pages: under review, not approved, or deactivated. */
 export function LockedBanner({ reason }: { reason: ChecklistLockReason }) {
   const t = useT();
+  const { nonAffiliated } = useIsNonAffiliated();
   const style = LOCK_STYLES[reason];
-  const [title, body] = lockText(reason, t);
+  const [title, body] = lockText(reason, t, nonAffiliated);
   return (
     <div
       role="status"
@@ -83,12 +87,18 @@ export function LockedBanner({ reason }: { reason: ChecklistLockReason }) {
 export function lockText(
   reason: ChecklistLockReason,
   t: ReturnType<typeof useT>,
+  nonAffiliated = false,
 ): [title: string, body: string] {
   switch (reason) {
     case 'rejected':
       return [t.onboarding.rejectedTitle, t.onboarding.rejectedBody];
     case 'deactivated':
-      return [t.onboarding.deactivatedTitle, t.onboarding.deactivatedBody];
+      return [
+        t.onboarding.deactivatedTitle,
+        nonAffiliated
+          ? t.onboarding.deactivatedBodyBasic
+          : t.onboarding.deactivatedBody,
+      ];
     default:
       return [t.onboarding.lockedTitle, t.onboarding.lockedBody];
   }
@@ -103,8 +113,10 @@ export function OnboardingIncompleteLocked({
   body: string;
   linkLabel: string;
 }) {
+  const { data: checklist } = useMyChecklist();
   return (
     <>
+      <MissingBasicsBanner missing={checklist?.missingBasics} />
       <div
         role="status"
         className="flex items-start gap-3 rounded-md border-l-[3px] border-l-status-pending bg-surface px-4 py-3 text-sm shadow-card"
@@ -183,6 +195,70 @@ export function LockedEmpty() {
       </span>
       <h2 className="text-xl">{t.onboarding.lockedEmptyTitle}</h2>
       <p className="text-sm text-slate">{t.onboarding.lockedEmptyBody}</p>
+    </div>
+  );
+}
+
+const BASIC_ORDER: readonly MissingBasic[] = [
+  'legalName',
+  'dateOfBirth',
+  'membershipCard',
+];
+
+function basicLabel(basic: MissingBasic, t: Messages): string {
+  switch (basic) {
+    case 'legalName':
+      return t.onboarding.basicLegalName;
+    case 'dateOfBirth':
+      return t.onboarding.basicDateOfBirth;
+    case 'membershipCard':
+      return t.onboarding.basicMembershipCard;
+  }
+}
+
+export function missingBasicsFields(
+  missing: readonly MissingBasic[] | undefined,
+  t: Messages,
+  locale: Locale,
+): string | null {
+  const labels = BASIC_ORDER.filter((b) => missing?.includes(b)).map((b) =>
+    basicLabel(b, t),
+  );
+  if (labels.length === 0) return null;
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels);
+}
+
+export function MissingBasicsBanner({
+  missing,
+}: {
+  missing: readonly MissingBasic[] | undefined;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const fields = missingBasicsFields(missing, t, locale);
+  if (!fields) return null;
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-3 rounded-md border-l-[3px] border-l-status-pending bg-surface px-4 py-3 text-sm shadow-card"
+    >
+      <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-sunken text-status-pending">
+        <LockIcon />
+      </span>
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold text-navy">
+          {t.onboarding.missingBasicsTitle}
+        </p>
+        <p className="text-ink">
+          {t.onboarding.missingBasicsBody.replace('{fields}', fields)}
+        </p>
+        <Link
+          to="/profile/edit"
+          className="self-start font-medium text-navy underline underline-offset-4 hover:text-red"
+        >
+          {t.profile.editProfile}
+        </Link>
+      </div>
     </div>
   );
 }

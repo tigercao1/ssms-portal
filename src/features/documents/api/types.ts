@@ -367,12 +367,15 @@ export type ChecklistItem =
   | DocumentPreviewItem
   | CertificationChecklistItem;
 
+export type MissingBasic = 'legalName' | 'dateOfBirth' | 'membershipCard';
+
 export interface MyChecklist {
   season: string | null;
   locked: boolean;
   lockReason: ChecklistLockReason | null;
   complete: boolean;
   items: ChecklistItem[];
+  missingBasics?: MissingBasic[];
 }
 
 /** E-sign consent wording, owned by the API and shown verbatim. */

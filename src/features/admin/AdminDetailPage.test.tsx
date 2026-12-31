@@ -891,3 +891,196 @@ describe('AdminDetailPage display order', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('AdminDetailPage instructor type', () => {
+  function serveType(
+    overrides: Partial<AdminInstructorRecord>,
+    respond?: () => Response,
+  ) {
+    const served = serveRecord(
+      { approvalStatus: 'approved', isActive: true, ...overrides },
+      'instructor',
+      { firstName: 'Nia', lastName: 'Basin', dateOfBirth: '1990-04-12' },
+    );
+    const typeBodies: unknown[] = [];
+    let type = overrides.instructorType;
+    server.use(
+      http.get(`${API}/admin/instructors/:id`, () =>
+        HttpResponse.json({
+          ...(fakeAdminList[0] as AdminInstructorRecord),
+          approvalStatus: 'approved',
+          isActive: true,
+          ...overrides,
+          instructorType: type,
+        }),
+      ),
+      http.patch(`${API}/admin/instructors/:id/type`, async ({ request }) => {
+        const body = (await request.json()) as {
+          instructorType: AdminInstructorRecord['instructorType'];
+        };
+        typeBodies.push(body);
+        if (respond) return respond();
+        type = body.instructorType;
+        return HttpResponse.json({
+          ...(fakeAdminList[0] as AdminInstructorRecord),
+          approvalStatus: 'approved',
+          isActive: true,
+          ...overrides,
+          instructorType: type,
+          stage: null,
+        });
+      }),
+    );
+    return { ...served, typeBodies };
+  }
+
+  function typeCard() {
+    return within(
+      screen.getByRole('heading', { name: 'Instructor type' }).closest('div')!
+        .parentElement!,
+    );
+  }
+
+  it('treats a record without a type as ours and changes it after confirming', async () => {
+    const { typeBodies } = serveType({});
+    renderDetail();
+    await screen.findByRole('heading', { name: 'Instructor type' });
+    expect(typeCard().getByText('Our instructor')).toBeInTheDocument();
+
+    await userEvent.click(
+      typeCard().getByRole('button', { name: 'Change to non-affiliated' }),
+    );
+    expect(
+      typeCard().getByText(/They come off the website and Shopify/),
+    ).toBeInTheDocument();
+    expect(typeBodies).toHaveLength(0);
+    await userEvent.click(typeCard().getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() =>
+      expect(typeBodies).toEqual([{ instructorType: 'non_affiliated' }]),
+    );
+    expect(await typeCard().findByText('Done.')).toBeInTheDocument();
+    expect(
+      typeCard().getByRole('button', { name: 'Change to our instructor' }),
+    ).toBeInTheDocument();
+  });
+
+  it('cancelling the confirmation sends nothing', async () => {
+    const { typeBodies } = serveType({});
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Change to non-affiliated' }),
+    );
+    await userEvent.click(typeCard().getByRole('button', { name: 'Cancel' }));
+    expect(typeBodies).toHaveLength(0);
+    expect(
+      typeCard().queryByText(/They come off the website/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says how many upcoming classes block the change', async () => {
+    serveType({}, () =>
+      HttpResponse.json(
+        {
+          message: 'Instructor has upcoming classes',
+          reason: 'upcoming_classes',
+          count: 3,
+        },
+        { status: 409 },
+      ),
+    );
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Change to non-affiliated' }),
+    );
+    await userEvent.click(typeCard().getByRole('button', { name: 'Confirm' }));
+    expect(
+      await typeCard().findByText(
+        'They still have 3 upcoming classes. Cancel them or give them to other instructors, then try again.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says one upcoming class in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    serveType({}, () =>
+      HttpResponse.json(
+        { reason: 'upcoming_classes', count: 1 },
+        { status: 409 },
+      ),
+    );
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: '改为非本校教练' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: '确认' }));
+    expect(
+      await screen.findByText(
+        '该教练还有 1 节即将开始的课程。请先取消该课程或改派给其他教练，然后再试。',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the website, Shopify, calendar and public profile parts for a non-affiliated person', async () => {
+    serveType({ instructorType: 'non_affiliated', stage: null });
+    renderDetail();
+    expect(
+      await screen.findByRole('button', { name: 'Change to our instructor' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Non-affiliated').length).toBeGreaterThan(0);
+    expect(screen.getByDisplayValue('Nia')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1990-04-12');
+    expect(screen.getByLabelText('Preferred language')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('CSIA')).toBeInTheDocument();
+    for (const hidden of [
+      /Display name/,
+      /Bio \(English\)/,
+      /Minimum student age/,
+      /Display order/,
+    ])
+      expect(screen.queryByLabelText(hidden)).not.toBeInTheDocument();
+    for (const name of ['Shopify', 'Google Calendar', 'Teaching', 'Bio'])
+      expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
+    expect(screen.queryByText('Trainer status')).not.toBeInTheDocument();
+  });
+
+  it('saves only the basic fields of a non-affiliated person', async () => {
+    const { profileBodies } = serveType({
+      instructorType: 'non_affiliated',
+      stage: null,
+    });
+    renderDetail();
+    const dob = await screen.findByLabelText(/Date of birth/);
+    fireEvent.change(dob, { target: { value: '1991-05-06' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(profileBodies).toHaveLength(1));
+    expect(profileBodies[0]).toEqual({
+      dateOfBirth: '1991-05-06',
+      preferredLanguage: 'en',
+      certifications: [
+        {
+          org: 'csia',
+          track: 'regular',
+          level: 4,
+          isPartial: false,
+          partialComponents: [],
+          achievedOn: '2020-01-01',
+        },
+      ],
+    });
+  });
+
+  it('describes taking a non-affiliated person offline without the directory', async () => {
+    serveType({ instructorType: 'non_affiliated', stage: null });
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Take offline' }),
+    );
+    expect(
+      screen.getByText(
+        'Take this person offline? They lose onboarding and lesson insurance until you put them back online, and they are notified by email.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/public directory/)).not.toBeInTheDocument();
+  });
+});

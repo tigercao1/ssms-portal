@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/i18n/core/I18nProvider';
-import { Banner, Button, Field, Input } from '@/components';
+import { Banner, Button, Field, Input, RadioOption } from '@/components';
+import type { InstructorType } from '@/lib/types';
 import { AuthLayout } from './AuthLayout';
 import { track } from '@/lib/analytics';
 
@@ -19,6 +20,8 @@ export function SignUpPage() {
   const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [instructorType, setInstructorType] =
+    useState<InstructorType>('affiliated');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -40,6 +43,9 @@ export function SignUpPage() {
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           nickname: nickname.trim() || null,
+          ...(instructorType === 'non_affiliated' && {
+            instructor_type: 'non_affiliated',
+          }),
         },
       },
     });
@@ -88,6 +94,25 @@ export function SignUpPage() {
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4" noValidate>
         {error && <Banner tone="error">{error}</Banner>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium text-navy">
+            {t.auth.instructorTypeLegend}
+          </legend>
+          <RadioOption
+            name="instructor-type"
+            checked={instructorType === 'affiliated'}
+            label={t.auth.typeAffiliated}
+            hint={t.auth.typeAffiliatedHint}
+            onSelect={() => setInstructorType('affiliated')}
+          />
+          <RadioOption
+            name="instructor-type"
+            checked={instructorType === 'non_affiliated'}
+            label={t.auth.typeNonAffiliated}
+            hint={t.auth.typeNonAffiliatedHint}
+            onSelect={() => setInstructorType('non_affiliated')}
+          />
+        </fieldset>
         <Field label={t.auth.firstName} required>
           {(p) => (
             <Input

@@ -17,6 +17,7 @@ import {
   parseRate,
   rateIsCurrent,
 } from './lessonRules';
+import { isAffiliated } from '@/lib/instructorType';
 
 interface RateValues {
   hourlyRate: string;
@@ -379,6 +380,7 @@ function AddRate({
   const [touched, setTouched] = useState(false);
   const errors = rateErrors(values, t);
   const options = instructors
+    .filter(isAffiliated)
     .map((i) => ({
       id: i.id,
       name:

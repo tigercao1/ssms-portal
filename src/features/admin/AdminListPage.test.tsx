@@ -28,6 +28,7 @@ interface ListRequest {
   stage: string[];
   active: string | null;
   calendarConnected: string | null;
+  instructorType: string | null;
   page: string | null;
   limit: string | null;
 }
@@ -50,6 +51,7 @@ function serveInstructors(
         stage: params.getAll('stage'),
         active: params.get('active'),
         calendarConnected: params.get('calendarConnected'),
+        instructorType: params.get('instructorType'),
         page: params.get('page'),
         limit: params.get('limit'),
       });
@@ -134,9 +136,102 @@ const request = (overrides: Partial<ListRequest> = {}): ListRequest => ({
   stage: [],
   active: null,
   calendarConnected: null,
+  instructorType: null,
   page: '1',
   limit: '50',
   ...overrides,
+});
+
+describe('AdminListPage instructor type', () => {
+  const nia: AdminInstructorRecord = {
+    ...lee,
+    id: 'inst-nia',
+    authUserId: 'auth-nia',
+    email: 'nia@example.com',
+    displayNameEn: 'Nia Basin',
+    instructorType: 'non_affiliated',
+    stage: null,
+  };
+
+  it('shows each row with a type badge, treating a missing type as ours', async () => {
+    serveInstructors([jane, nia]);
+    renderPage();
+
+    const table = await screen.findByRole('table');
+    expect(
+      within(table).getByRole('columnheader', { name: 'Type' }),
+    ).toBeInTheDocument();
+    const janeRow = within(table).getByRole('row', { name: /Jane Snow/ });
+    const niaRow = within(table).getByRole('row', { name: /Nia Basin/ });
+    expect(within(janeRow).getByText('Our instructor')).toBeInTheDocument();
+    expect(within(niaRow).getByText('Non-affiliated')).toBeInTheDocument();
+    expect(within(niaRow).getByText('Approved')).toBeInTheDocument();
+    expect(within(niaRow).queryByText('Not connected')).not.toBeInTheDocument();
+    const niaCard = screen
+      .getAllByRole('link')
+      .find(
+        (link) =>
+          !table.contains(link) && /Nia Basin/.test(link.textContent ?? ''),
+      );
+    expect(within(niaCard!).getByText('Non-affiliated')).toBeInTheDocument();
+  });
+
+  it('filters by type, keeps it in the URL and echoes it as a chip', async () => {
+    serveInstructors([jane, nia]);
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText('Showing 1–2 of 2')).toBeInTheDocument();
+
+    const type = await openFilters(user, 'Type');
+    expect(
+      within(type)
+        .getAllByRole('checkbox')
+        .map((box) => box.closest('label')?.textContent),
+    ).toEqual(['Our instructor', 'Non-affiliated']);
+
+    await user.click(within(type).getByLabelText('Non-affiliated'));
+    expect(await screen.findByText('Showing 1–1 of 1')).toBeInTheDocument();
+    expect(location()).toBe('?type=non_affiliated');
+    expect(requests.at(-1)).toEqual(
+      request({ instructorType: 'non_affiliated' }),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove filter: Type: Non-affiliated',
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(within(type).getByLabelText('Non-affiliated'));
+    expect(await screen.findByText('Showing 1–2 of 2')).toBeInTheDocument();
+    expect(location()).toBe('');
+    expect(requests.at(-1)).toEqual(request());
+  });
+
+  it('preselects the type from the URL and ignores an unknown one', async () => {
+    serveInstructors([jane, nia]);
+    renderPage('/?type=affiliated');
+    expect(await screen.findByText('Showing 1–1 of 1')).toBeInTheDocument();
+    expect(requests).toEqual([request({ instructorType: 'affiliated' })]);
+  });
+
+  it('sends no type for an unknown value in the URL', async () => {
+    serveInstructors([jane, nia]);
+    renderPage('/?type=freelance');
+    expect(await screen.findByText('Showing 1–2 of 2')).toBeInTheDocument();
+    expect(requests).toEqual([request()]);
+  });
+
+  it('shows the type in Chinese', async () => {
+    localStorage.setItem('ssms.locale', 'zh-CN');
+    serveInstructors([jane, nia]);
+    renderPage();
+    const table = await screen.findByRole('table');
+    expect(
+      within(table).getByRole('columnheader', { name: '类型' }),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('本校教练')).toBeInTheDocument();
+    expect(within(table).getByText('非本校教练')).toBeInTheDocument();
+  });
 });
 
 describe('AdminListPage calendar status', () => {
@@ -586,7 +681,7 @@ describe('AdminListPage stages and the Filters popover', () => {
       within(dialog)
         .getAllByRole('group')
         .map((group) => group.querySelector('legend')?.textContent),
-    ).toEqual(['Status', 'Calendar']);
+    ).toEqual(['Status', 'Calendar', 'Type']);
     await waitFor(() =>
       expect(within(dialog).getAllByRole('checkbox')[0]).toHaveFocus(),
     );
@@ -769,7 +864,7 @@ describe('AdminListPage stages and the Filters popover', () => {
       within(dialog)
         .getAllByRole('group')
         .map((group) => group.querySelector('legend')?.textContent),
-    ).toEqual(['状态', '日历']);
+    ).toEqual(['状态', '日历', '类型']);
     expect(
       within(dialog).getByRole('button', { name: '全部清除' }),
     ).toBeEnabled();

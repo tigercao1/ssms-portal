@@ -23,6 +23,7 @@ export {
   type StatusMeta,
 } from './statusMeta';
 export { Modal } from './Modal';
+export { RadioOption } from './RadioOption';
 export { Drawer } from './Drawer';
 export { Pager, type PagerText } from './Pager';
 export {

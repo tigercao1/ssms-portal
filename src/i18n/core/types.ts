@@ -76,6 +76,11 @@ export interface Messages {
     rateLimited: string;
     resendIn: string;
     resendInMinutes: string;
+    instructorTypeLegend: string;
+    typeAffiliated: string;
+    typeAffiliatedHint: string;
+    typeNonAffiliated: string;
+    typeNonAffiliatedHint: string;
   };
   activation: {
     verifyingTitle: string;
@@ -220,6 +225,11 @@ export interface Messages {
     slotUploadPhoto: string;
     slotReplacePhoto: string;
     slotRemovePhoto: string;
+    pendingBannerBasic: string;
+    inactiveBannerBasic: string;
+    basicsSection: string;
+    certsHintBasic: string;
+    membershipCards: string;
   };
   goLive: {
     livePill: string;
@@ -283,6 +293,7 @@ export interface Messages {
     preferredLanguageHint: string;
     account: string;
     signedInAs: string;
+    preferredLanguageHintBasic: string;
   };
   employmentLetter: {
     title: string;
@@ -388,6 +399,21 @@ export interface Messages {
     editingName: string;
     displayOrder: string;
     displayOrderInvalid: string;
+    colType: string;
+    typeAffiliated: string;
+    typeNonAffiliated: string;
+    typeSection: string;
+    typeAffiliatedHint: string;
+    typeNonAffiliatedHint: string;
+    typeToNonAffiliated: string;
+    typeToAffiliated: string;
+    typeToNonAffiliatedConfirm: string;
+    typeToAffiliatedConfirm: string;
+    typeUpcomingClassesOne: string;
+    typeUpcomingClassesMany: string;
+    takeOfflineConfirmBasic: string;
+    putOnlineConfirmBasic: string;
+    nonAffiliatedPending: string;
   };
   instructorExport: {
     open: string;
@@ -1919,6 +1945,12 @@ export interface Messages {
     rejectedBody: string;
     deactivatedTitle: string;
     deactivatedBody: string;
+    missingBasicsTitle: string;
+    missingBasicsBody: string;
+    basicLegalName: string;
+    basicDateOfBirth: string;
+    basicMembershipCard: string;
+    deactivatedBodyBasic: string;
   };
   signer: {
     signatureTitle: string;

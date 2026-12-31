@@ -162,7 +162,43 @@ describe('AdminDashboard (W2.6)', () => {
     expect(screen.queryByText('Pending 50')).not.toBeInTheDocument();
     expect(listed.map((params) => params.toString())).toEqual([
       'limit=50&page=1&stage=pending',
+      'status=pending&instructorType=non_affiliated',
     ]);
+  });
+
+  it('lists pending non-affiliated applications, which have no stage, under their own heading', async () => {
+    serveRoster([
+      jane,
+      instructor('nia', 'Nia Basin', {
+        approvalStatus: 'pending',
+        instructorType: 'non_affiliated',
+        stage: null,
+      }),
+      instructor('ned', 'Ned Basin', {
+        approvalStatus: 'approved',
+        instructorType: 'non_affiliated',
+        stage: null,
+      }),
+    ]);
+    renderWithProviders(<AdminDashboard />);
+    const heading = await screen.findByRole('heading', {
+      name: 'Non-affiliated applications',
+    });
+    const list = heading.nextElementSibling as HTMLElement;
+    expect(
+      within(list).getByRole('link', { name: /Nia Basin/ }),
+    ).toHaveAttribute('href', '/admin/instructors/nia');
+    expect(within(list).queryByText('Jane Snow')).not.toBeInTheDocument();
+    expect(within(list).queryByText('Ned Basin')).not.toBeInTheDocument();
+    expect(within(list).getByText('Non-affiliated')).toBeInTheDocument();
+  });
+
+  it('shows no non-affiliated section when an older API ignores the type', async () => {
+    renderWithProviders(<AdminDashboard />);
+    expect(await screen.findByText('Jane Snow')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Non-affiliated applications' }),
+    ).not.toBeInTheDocument();
   });
 
   it('labels the link to every pending instructor in Chinese', async () => {

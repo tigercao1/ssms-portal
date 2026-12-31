@@ -42,6 +42,7 @@ import type {
   ImportSummary,
   RowFilter,
 } from './importTypes';
+import { isAffiliated } from '@/lib/instructorType';
 
 type Copy = Messages['classImport'];
 type CopyKey = keyof Copy;
@@ -682,6 +683,7 @@ function RowsCard({
   const update = useUpdateImportRow(id);
   const [failedRow, setFailedRow] = useState<number | null>(null);
   const instructorOptions = instructors
+    .filter(isAffiliated)
     .map((i) => [i.id, instructorLabel(i, locale)] as const)
     .sort((a, b) => a[1].localeCompare(b[1]));
 

@@ -549,6 +549,34 @@ describe('PayrollPage', () => {
     expect(calls.deleted).toEqual(['a1']);
   });
 
+  it('offers no non-affiliated instructor for an adjustment', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/admin/instructors`, () =>
+        HttpResponse.json([
+          jane,
+          {
+            ...jane,
+            id: 'inst-nia',
+            displayNameEn: 'Nia Basin',
+            instructorType: 'non_affiliated',
+          },
+        ]),
+      ),
+    );
+    renderWithProviders(<PayrollPage />);
+    await screen.findByText('Advance');
+    const picker = screen.getByLabelText('Instructor');
+    await waitFor(() =>
+      expect(
+        within(picker).getByRole('option', { name: 'Jane Snow' }),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(picker).queryByRole('option', { name: 'Nia Basin' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('downloads both CSV files with a BOM', async () => {
     const calls = serve();
     const blobs: Blob[] = [];

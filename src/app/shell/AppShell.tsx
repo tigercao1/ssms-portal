@@ -6,6 +6,7 @@ import { Brandmark, Contour } from '@/components';
 import { LangSwitch } from '@/components/LangSwitch';
 import { cn } from '@/lib/cn';
 import { useMyChecklist } from '@/features/documents/onboarding/queries';
+import { useIsNonAffiliated } from '@/features/instructor/api';
 import { BugReportButton } from '@/features/bugReports/BugReportButton';
 import type { MyChecklist } from '@/features/documents/api';
 import type { Messages } from '@/i18n/core/types';
@@ -38,6 +39,8 @@ export function AppShell() {
   const wasOpen = useRef(false);
   const { pathname } = useLocation();
   const checklist = useMyChecklist({ enabled: !isAdmin });
+  const instructorType = useIsNonAffiliated({ enabled: !isAdmin });
+  const showLessons = instructorType.known && !instructorType.nonAffiliated;
   const onboardingLock = lockedUntilOnboarded(checklist.data, t);
 
   const closeMenu = () => setOpen(false);
@@ -79,7 +82,9 @@ export function AppShell() {
       ...onboardingLock,
       locked: onboardingLock.locked || (checklist.data?.locked ?? false),
     },
-    { to: '/lessons', label: t.nav.lessonsPay, ...onboardingLock },
+    ...(showLessons
+      ? [{ to: '/lessons', label: t.nav.lessonsPay, ...onboardingLock }]
+      : []),
     {
       to: '/students',
       label: t.nav.myStudents,

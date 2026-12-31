@@ -18,15 +18,17 @@ import type {
 import { MAX_AVATAR_BYTES } from '@/lib/types';
 import { resizeImage } from '@/lib/resizeImage';
 import { track } from '@/lib/analytics';
+import { isNonAffiliated } from '@/lib/instructorType';
 
 const PROFILE_KEY = ['me', 'instructor'] as const;
 export const MY_GO_LIVE_KEY = ['me', 'go-live'] as const;
 
 /** W2.1 — fetch (auto-creating) the caller's profile. */
-export function useMyProfile() {
+export function useMyProfile({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: PROFILE_KEY,
     queryFn: () => api<InstructorProfile>('/me/instructor'),
+    enabled,
     refetchOnWindowFocus: 'always',
   });
 }
@@ -44,6 +46,16 @@ export function useMyEmploymentLetter() {
     queryKey: ['me', 'employment-letter'] as const,
     queryFn: () => api<EmploymentLetterStatus>('/me/employment-letter'),
   });
+}
+
+export function useIsNonAffiliated({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
+  const profile = useMyProfile({ enabled });
+  return {
+    known: profile.isSuccess || profile.isError,
+    nonAffiliated: isNonAffiliated(profile.data),
+  };
 }
 
 export function useDownloadEmploymentLetter() {

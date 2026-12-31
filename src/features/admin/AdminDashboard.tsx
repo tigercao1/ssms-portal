@@ -6,10 +6,18 @@ import {
   EmptyState,
   Spinner,
   StagePill,
+  StatusPill,
   stageMeta,
   type InstructorStage,
 } from '@/components';
-import { useAdminInstructorPage, useAdminStageCounts } from './api';
+import {
+  useAdminInstructorPage,
+  useAdminInstructors,
+  useAdminStageCounts,
+} from './api';
+import { InstructorTypeBadge } from './InstructorTypeBadge';
+import { isNonAffiliated } from '@/lib/instructorType';
+import type { AdminInstructorRecord } from '@/lib/types';
 
 const DASHBOARD_STAGES: readonly InstructorStage[] = [
   'pending',
@@ -67,6 +75,10 @@ export function AdminDashboard() {
     q: '',
     page: 1,
   });
+  const basicQueue = useAdminInstructors({
+    status: 'pending',
+    instructorType: 'non_affiliated',
+  });
 
   if (counts.isLoading || queue.isLoading)
     return (
@@ -77,6 +89,9 @@ export function AdminDashboard() {
 
   const pending = queue.data?.instructors ?? [];
   const pendingTotal = queue.data?.total ?? 0;
+  const basicPending = (basicQueue.data ?? []).filter(isNonAffiliated);
+  const name = (row: AdminInstructorRecord) =>
+    localizeField(row.displayNameEn, row.displayNameZh, locale) || row.email;
 
   return (
     <div className="flex flex-col gap-8">
@@ -105,11 +120,7 @@ export function AdminDashboard() {
                 className="flex items-center justify-between px-4 py-3 hover:bg-sunken"
               >
                 <span data-private className="font-medium text-navy">
-                  {localizeField(
-                    row.displayNameEn,
-                    row.displayNameZh,
-                    locale,
-                  ) || row.email}
+                  {name(row)}
                 </span>
                 <StagePill stage="pending" />
               </Link>
@@ -125,6 +136,29 @@ export function AdminDashboard() {
           </Link>
         )}
       </div>
+
+      {basicPending.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <h2 className="text-xl">{t.admin.nonAffiliatedPending}</h2>
+          <Card className="divide-y divide-grey/40 p-0">
+            {basicPending.map((row) => (
+              <Link
+                key={row.id}
+                to={`/admin/instructors/${row.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-sunken"
+              >
+                <span data-private className="font-medium text-navy">
+                  {name(row)}
+                </span>
+                <span className="flex items-center gap-2">
+                  <InstructorTypeBadge instructorType={row.instructorType} />
+                  <StatusPill status="pending" isActive={row.isActive} />
+                </span>
+              </Link>
+            ))}
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
