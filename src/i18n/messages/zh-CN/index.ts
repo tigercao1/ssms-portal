@@ -2456,7 +2456,7 @@ export const zhCN: Messages = {
     startFailed: '无法开始以其身份查看，请重试。',
     bar: '正在以 {name} 的身份查看（只读）',
     minutesLeft: '剩余 {minutes} 分钟',
-    exit: '退出',
+    exit: '结束查看',
     readOnly: '您正在查看此人的页面。保存、签署、上传和提交均已关闭。',
     exited: '已停止以 {name} 的身份查看。',
     ended: '以 {name} 的身份查看已结束。',
