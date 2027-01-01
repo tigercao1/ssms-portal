@@ -216,6 +216,34 @@ describe('lesson insurance waivers in the form', () => {
     ]);
   });
 
+  it('offers the email check for an own student who is still waiting', async () => {
+    serve();
+    const user = await renderPage();
+    const input = await lessonWithStudent(user, 'sam');
+    await screen.findByTestId('student-suggestions');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    fireEvent.blur(input);
+    const help = await screen.findByTestId('waiver-help');
+    expect(within(row()).getByTestId('waiver-tag')).toHaveTextContent(
+      'Waiting for waiver',
+    );
+    await user.type(
+      within(help).getByLabelText('Email used on the waiver for Sam Twin'),
+      'sam.family@example.test',
+    );
+    await user.click(within(help).getByRole('button', { name: 'Check' }));
+    expect(
+      await within(help).findByTestId('waiver-check-result'),
+    ).toHaveTextContent('No waiver found for this email and name.');
+    expect(state.checks).toEqual([
+      {
+        email: 'sam.family@example.test',
+        name: 'Sam Twin',
+        date: '2027-01-10',
+      },
+    ]);
+  });
+
   it('says when there were too many email checks', async () => {
     serve();
     const user = await renderPage();

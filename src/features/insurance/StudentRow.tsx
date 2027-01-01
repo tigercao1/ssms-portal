@@ -129,7 +129,7 @@ export function StudentRow({
         <WaiverHelp
           name={student.name.trim()}
           lessonDate={lessonDate}
-          showEmailCheck={shown.match === 'none'}
+          showEmailCheck={shown.waiver === 'waiting'}
           onFound={(option) => {
             onChange({ name: option.name, ref: option.ref });
             onToast(fill(s.checkFound, { name: option.name }));
