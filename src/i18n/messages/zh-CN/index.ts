@@ -2157,7 +2157,7 @@ export const zhCN: Messages = {
     emptyTitle: '还没有投保记录',
     emptyBody: '一次投保可以包含多节课，提交后会作为一条记录出现在这里。',
     paymentNote:
-      '保险费通过电子转账线下支付，管理员确认收款后状态会更新为已支付。',
+      '请通过电子转账（e-Transfer）付款至 {email}。管理员确认收款后，状态会更新为已支付。',
     progressLabel: '本季封顶进度',
     progressTotal: '本季累计 {amount} / {cap}',
     progressRemaining: '再投保 {amount} 即封顶，之后免费',

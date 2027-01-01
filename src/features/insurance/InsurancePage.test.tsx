@@ -226,11 +226,10 @@ describe('InsurancePage list', () => {
       '再投保 $50 即封顶，之后免费',
     );
     expect(screen.getByText('共 2 条')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        '保险费通过电子转账线下支付，管理员确认收款后状态会更新为已支付。',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('payment-note').textContent).toBe(
+      '请通过电子转账（e-Transfer）付款至 payment@ssnow.club。管理员确认收款后，状态会更新为已支付。',
+    );
+    expect(screen.getByText('payment@ssnow.club').tagName).toBe('STRONG');
     const entries = screen.getAllByTestId('entry');
     expect(
       entries.map((e) => within(e).getByTestId('entry-no').textContent),
@@ -248,6 +247,15 @@ describe('InsurancePage list', () => {
       within(entries[0]!).getByText(/3 节课 · 11 名学员/),
     ).toBeInTheDocument();
     expect(screen.getByTestId('new-request')).toHaveTextContent('新建投保');
+  });
+
+  it('says where to send the e-Transfer', async () => {
+    serve();
+    await renderPage();
+    expect(screen.getByTestId('payment-note').textContent).toBe(
+      'Pay by e-Transfer to payment@ssnow.club. The status changes to Paid once an admin confirms the payment.',
+    );
+    expect(screen.getByText('payment@ssnow.club').tagName).toBe('STRONG');
   });
 
   it('expands an entry into its lessons and students', async () => {
