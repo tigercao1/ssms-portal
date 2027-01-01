@@ -26,7 +26,10 @@ export function ViewAsBar({ viewing }: { viewing: ViewAsState }) {
       aria-label={t.bar.replace('{name}', targetName(viewing.instructor))}
       className="fixed inset-x-0 top-0 z-50 flex h-12 items-center gap-3 bg-red px-4 text-sm text-white shadow-card lg:px-8"
     >
-      <p data-private className="min-w-0 flex-1 truncate font-medium">
+      <p
+        data-private
+        className="line-clamp-2 min-w-0 flex-1 break-words font-medium leading-tight"
+      >
         {t.bar.replace('{name}', targetName(viewing.instructor))}
       </p>
       <span className="shrink-0 tabular-nums text-white/85">

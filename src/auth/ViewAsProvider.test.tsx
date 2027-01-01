@@ -273,7 +273,15 @@ describe('ViewAsProvider', () => {
     );
   });
 
-  it('ends the session on the server before signing out', async () => {
+  it('ends the session on the server as a sign-out before signing out', async () => {
+    const endUrls: string[] = [];
+    server.use(
+      http.delete(`${API}/admin/view-as/:id`, ({ request }) => {
+        record(request);
+        endUrls.push(new URL(request.url).search);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
     setSession(adminSession());
     renderProbe();
     await enterViewAs();
@@ -282,6 +290,7 @@ describe('ViewAsProvider', () => {
     const deleteAt = seen.findIndex((s) => s.method === 'DELETE');
     expect(deleteAt).toBeGreaterThanOrEqual(0);
     expect(seen[deleteAt]!.viewAs).toBeNull();
+    expect(endUrls).toEqual(['?reason=signed_out']);
   });
 
   it('drops the session when someone else signs in in this tab', async () => {

@@ -52,7 +52,11 @@ export function PreferredLanguageCard({
         )}
       </Field>
       {saved && <Banner tone="approved">{t.common.saved}</Banner>}
-      {update.isError && <Banner tone="error">{t.errors.generic}</Banner>}
+      {update.isError && (
+        <Banner tone="error">
+          {viewingAs ? t.viewAs.readOnly : t.errors.generic}
+        </Banner>
+      )}
     </Card>
   );
 }

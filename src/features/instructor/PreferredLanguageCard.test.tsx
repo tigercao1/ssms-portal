@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { PreferredLanguageCard } from './PreferredLanguageCard';
@@ -7,9 +7,12 @@ import { ProfileViewPage } from './ProfileViewPage';
 import { SettingsPage } from './SettingsPage';
 import { renderWithProviders } from '@/test/render';
 import { fakeProfile, server } from '@/test/msw';
+import { setViewAs } from '@/lib/viewAs';
+import { fakeSession, resetAuth, setSession } from '@/test/supabaseAuth';
 
 const API = 'http://localhost:3000';
 
+vi.mock('@/lib/supabase', () => import('@/test/supabaseAuth'));
 vi.mock('@/auth/SessionProvider', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSession: () => ({ user: { email: 'jane@example.com' } }),
@@ -28,6 +31,8 @@ function capturePatches() {
 }
 
 describe('PreferredLanguageCard', () => {
+  afterEach(() => setViewAs(null));
+
   it('starts from the profile preference, not the site language', () => {
     renderWithProviders(
       <PreferredLanguageCard
@@ -68,6 +73,36 @@ describe('PreferredLanguageCard', () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(select).toHaveValue('en'));
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('explains a read-only refusal while viewing as someone', async () => {
+    server.use(
+      http.patch(`${API}/me/instructor`, () =>
+        HttpResponse.json(
+          { statusCode: 403, code: 'view_as_read_only', message: 'no' },
+          { status: 403 },
+        ),
+      ),
+    );
+    resetAuth();
+    setSession(fakeSession());
+    setViewAs({
+      sessionId: 'sess-1',
+      expiresAt: '2999-01-01T00:00:00Z',
+      actorUserId: 'auth-1',
+      instructor: { id: 'inst-1', name: 'Jane', email: 'jane@example.com' },
+    });
+    renderWithProviders(<PreferredLanguageCard profile={fakeProfile} />);
+    const select = screen.getByLabelText('Preferred language');
+    expect(select).toBeDisabled();
+    select.removeAttribute('disabled');
+
+    fireEvent.change(select, { target: { value: 'zh-CN' } });
+
+    expect(
+      await screen.findByText(/Saving, signing, uploading and submitting/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong.')).toBeNull();
   });
 
   it('shows the label and hint in Chinese', () => {

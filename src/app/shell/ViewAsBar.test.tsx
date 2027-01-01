@@ -75,6 +75,9 @@ describe('View as in the app shell', () => {
       name: 'Viewing as Vera Viewed (read-only)',
     });
     expect(bar).toHaveClass('fixed', 'top-0');
+    expect(
+      within(bar).getByText('Viewing as Vera Viewed (read-only)'),
+    ).toHaveClass('line-clamp-2', 'break-words');
     expect(within(bar).getByText('25 min left')).toBeInTheDocument();
     expect(
       screen.getByText(
