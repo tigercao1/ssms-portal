@@ -42,6 +42,7 @@ import type {
   SeasonCoverage,
 } from '@/features/insurance/types';
 import { errorCodeOf } from '@/features/insurance/api';
+import { NotCoveredNote, WaiverTag } from '@/features/insurance/WaiverTag';
 import { errorText, formatDay } from '../payroll/payrollFormat';
 import {
   useGrantSeasonPass,
@@ -94,6 +95,7 @@ export function AdminInsurancePage() {
   const season = pickedSeason ?? currentSeasonKey(seasons.data);
   const [instructorId, setInstructorId] = useState('');
   const [status, setStatus] = useState<InsurancePaymentStatus | ''>('');
+  const [missingOnly, setMissingOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [requestPage, setRequestPage] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -105,7 +107,11 @@ export function AdminInsurancePage() {
     paymentStatus: status || undefined,
     limit: INSURANCE_PAGE_SIZE,
   };
-  const records = useInsuranceRecords({ ...filter, page });
+  const records = useInsuranceRecords({
+    ...filter,
+    page,
+    ...(missingOnly && { waiver: 'missing' as const }),
+  });
   const requests = useInsuranceRequests({ ...filter, page: requestPage });
 
   function resetPages() {
@@ -215,9 +221,27 @@ export function AdminInsurancePage() {
         aria-labelledby="insurance-records"
         className="flex flex-col gap-3"
       >
-        <h2 id="insurance-records" className="text-xl">
-          {s.recordsTitle}
-        </h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="insurance-records" className="text-xl">
+            {s.recordsTitle}
+          </h2>
+          <Field label={s.filterWaiver}>
+            {(p) => (
+              <Select
+                {...p}
+                className="sm:w-64"
+                value={missingOnly ? 'missing' : ''}
+                onChange={(e) => {
+                  setMissingOnly(e.target.value === 'missing');
+                  setPage(1);
+                }}
+              >
+                <option value="">{s.filterWaiverAll}</option>
+                <option value="missing">{s.filterWaiverMissing}</option>
+              </Select>
+            )}
+          </Field>
+        </div>
         <RecordsTable
           query={records}
           requests={requests.data?.requests ?? []}
@@ -649,8 +673,37 @@ function RecordsTable({
                       }}
                     />
                   </td>
-                  <td className="min-w-[8rem] px-2.5 py-2.5">
-                    {studentNames(r, separator) || '—'}
+                  <td className="min-w-[12rem] px-2.5 py-2.5">
+                    {r.students.length === 0 ? (
+                      '—'
+                    ) : r.students.some((st) => st.waiver) ? (
+                      <ul className="flex flex-col gap-1">
+                        {r.students.map((st, i) => (
+                          <li
+                            key={st.id ?? i}
+                            data-testid="record-student"
+                            className="flex flex-wrap items-center gap-1.5"
+                          >
+                            <span data-private>{st.name}</span>
+                            {st.waiver && (
+                              <WaiverTag
+                                status={st.waiver}
+                                signedAt={st.signedAt}
+                                match={st.match}
+                              />
+                            )}
+                          </li>
+                        ))}
+                        {r.waiversComplete === false &&
+                          r.paymentStatus !== 'voided' && (
+                            <li>
+                              <NotCoveredNote />
+                            </li>
+                          )}
+                      </ul>
+                    ) : (
+                      studentNames(r, separator)
+                    )}
                   </td>
                   <td className={td}>{durationText(r.durationHours, t)}</td>
                   <td

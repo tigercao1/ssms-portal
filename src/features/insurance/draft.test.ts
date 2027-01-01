@@ -15,7 +15,7 @@ function lesson(overrides: Partial<DraftLesson> = {}): DraftLesson {
   return {
     ...newLesson(),
     lessonDate: '2026-12-26',
-    students: [{ id: 's1', name: 'Anna', waiverConfirmed: true }],
+    students: [{ id: 's1', name: 'Anna', ref: null }],
     ...overrides,
   };
 }
@@ -32,7 +32,7 @@ describe('validateDraft', () => {
         lessonDate: '',
         students: [
           { id: 'a', name: ' Leo ', waiverConfirmed: false },
-          { id: 'b', name: '', waiverConfirmed: false },
+          { id: 'b', name: '', ref: null },
         ],
       }),
       lesson({ lessonDate: '2026-10-01', students: [] }),
@@ -41,9 +41,7 @@ describe('validateDraft', () => {
       validateDraft({ lessons }, SEASONS, zhCN).map((i) => i.message),
     ).toEqual([
       '第 2 节：未填日期',
-      '第 2 节：学员 Leo 未确认 waiver',
       '第 2 节：第 2 名学员未填姓名',
-      '第 2 节：第 2 名学员未确认 waiver',
       '第 3 节：没有保险季包含这一天',
       '第 3 节：至少添加 1 名学员',
     ]);
@@ -51,11 +49,12 @@ describe('validateDraft', () => {
     expect(issues[1]).toEqual(
       expect.objectContaining({
         lessonId: lessons[1]!.id,
-        studentId: 'a',
-        field: 'waiver',
-        message: "Lesson 2: Leo hasn't confirmed the waiver",
+        studentId: 'b',
+        field: 'name',
+        message: 'Lesson 2: student 2 has no name',
       }),
     );
+    expect(issues.some((i) => i.studentId === 'a')).toBe(false);
   });
 
   it('allows a past or a future season when every lesson shares it', () => {
@@ -123,13 +122,16 @@ describe('duplicateLesson', () => {
 });
 
 describe('draftBody', () => {
-  it('sends the location id or the other name and trims names', () => {
+  it('sends the location id or the other name, trims names and never vouches for a waiver', () => {
     const draft = {
       ...newDraft(),
       lessons: [
         lesson({
           location: 'l1',
-          students: [{ id: 'a', name: ' Anna ', waiverConfirmed: true }],
+          students: [
+            { id: 'a', name: ' Anna ', waiverConfirmed: true },
+            { id: 'b', name: 'Riley Student', ref: 's1.opaque' },
+          ],
         }),
         lesson({ location: 'other', locationOther: ' Glen Eden ' }),
         lesson({ location: 'other', locationOther: ' ' }),
@@ -141,7 +143,7 @@ describe('draftBody', () => {
       lessonDate: '2026-12-26',
       durationHours: 1,
       locationId: 'l1',
-      students: [{ name: 'Anna', waiverConfirmed: true }],
+      students: [{ name: 'Anna' }, { name: 'Riley Student', ref: 's1.opaque' }],
     });
     expect(body.lessons[1]!.locationOther).toBe('Glen Eden');
     expect(body.lessons[2]).not.toHaveProperty('locationOther');

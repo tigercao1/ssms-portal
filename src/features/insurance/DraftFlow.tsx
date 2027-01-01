@@ -10,6 +10,8 @@ import { useSeasons } from '@/features/reference/api';
 import {
   errorCodeOf,
   errorIndexesOf,
+  isOldApiError,
+  useDraftWaiverStatus,
   useSeasonInsurance,
   useSubmitRequest,
 } from './api';
@@ -76,25 +78,11 @@ export function useDraftQuote(draft: InsuranceDraft | null, data: MyInsurance) {
   }, [lessons, known, season, totals, data, pending, t]);
 }
 
-function submitErrorText(
-  error: unknown,
-  draft: InsuranceDraft,
-  t: Messages,
-): string[] {
+function submitErrorText(error: unknown, t: Messages): string[] {
   const s = t.insurance;
   const code = errorCodeOf(error);
   const indexes = errorIndexesOf(error);
-  if (code === 'waiver_unconfirmed' && indexes.length > 0)
-    return indexes.map(({ lessonIndex, studentIndex }) => {
-      const name =
-        draft.lessons[lessonIndex]?.students[studentIndex ?? -1]?.name.trim();
-      return name
-        ? fill(s.errWaiver, { n: lessonIndex + 1, name })
-        : fill(s.errWaiverNoName, {
-            n: lessonIndex + 1,
-            m: (studentIndex ?? 0) + 1,
-          });
-    });
+  if (isOldApiError(error)) return [s.apiUpdating];
   if (code === 'no_season')
     return indexes.length > 0
       ? indexes.map(({ lessonIndex }) =>
@@ -158,6 +146,8 @@ export function DraftFlow({
     data,
   );
   const submit = useSubmitRequest();
+  const waiverStatus = useDraftWaiverStatus(draft.lessons, true);
+  const statuses = waiverStatus.isError ? undefined : waiverStatus.data;
   const placeOf = useLocationName();
   const [confirming, setConfirming] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -235,6 +225,7 @@ export function DraftFlow({
         issues={issues}
         priced={priced}
         seasonPass={seasonPass}
+        statuses={statuses}
         onToast={onToast}
       />
     </>
@@ -253,13 +244,21 @@ export function DraftFlow({
               lessonDate: l.lessonDate,
               durationHours: l.durationHours,
               place: placeOf(l),
-              students: l.students.map((st) => ({
-                name: st.name.trim(),
-                waiverConfirmed: st.waiverConfirmed,
-              })),
+              students: l.students.map((st, j) => {
+                const status = statuses?.[i]?.students[j];
+                return status && status.name === st.name.trim()
+                  ? {
+                      name: st.name.trim(),
+                      waiver: status.waiver,
+                      signedAt: status.signedAt,
+                      match: status.match,
+                    }
+                  : { name: st.name.trim() };
+              }),
               listCents: priced[i]!.listCents,
               amountCents: priced[i]!.amountCents,
               seasonPass,
+              waiversComplete: statuses?.[i]?.waiversComplete,
             }))}
           />
         </div>
@@ -276,7 +275,7 @@ export function DraftFlow({
       {submit.isError && (
         <div className="mt-3">
           <Banner tone="error">
-            {submitErrorText(submit.error, draft, t).map((line, i) => (
+            {submitErrorText(submit.error, t).map((line, i) => (
               <p key={i} data-private>
                 {line}
               </p>

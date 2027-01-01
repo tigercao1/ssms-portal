@@ -15,9 +15,47 @@ export type InsurancePaymentStatus =
   | 'voided';
 export type SeasonCoverage = 'none' | 'capped' | 'season_pass';
 
+export type LessonWaiverStatus =
+  | 'signed'
+  | 'signed_after_lesson'
+  | 'needs_resign'
+  | 'waiting'
+  | 'confirmed_by_instructor';
+export type StudentMatch = 'picked' | 'name' | 'ambiguous' | 'none' | 'legacy';
+
 export interface InsuranceStudent {
+  id?: string | null;
   name: string;
-  waiverConfirmed: boolean;
+  waiverConfirmed?: boolean;
+  waiver?: LessonWaiverStatus;
+  signedAt?: string | null;
+  ref?: string | null;
+  match?: StudentMatch;
+}
+
+export interface StudentOption {
+  ref: string;
+  name: string;
+  waiver: LessonWaiverStatus;
+  signedAt: string | null;
+}
+
+export interface DraftStudentStatus {
+  name: string;
+  ref: string | null;
+  match: Exclude<StudentMatch, 'legacy'>;
+  waiver: LessonWaiverStatus;
+  signedAt: string | null;
+}
+
+export interface DraftLessonStatus {
+  waiversComplete: boolean;
+  students: DraftStudentStatus[];
+}
+
+export interface WaiverCheckResult {
+  matched: boolean;
+  student: StudentOption | null;
 }
 
 export interface InsuranceRecord {
@@ -31,6 +69,8 @@ export interface InsuranceRecord {
   locationName: string | null;
   locationOther: string | null;
   students: InsuranceStudent[];
+  waiversComplete?: boolean;
+  missingWaivers?: number;
   studentCount: number | null;
   listCents: number;
   amountCents: number;
@@ -69,7 +109,14 @@ export interface InsuranceRequest {
   studentCount: number;
   createdAt: string;
   paidOn: string | null;
+  waiversComplete?: boolean;
+  missingWaivers?: number;
   lessons: InsuranceRecord[];
+}
+
+export interface RequestStudentBody {
+  name: string;
+  ref?: string;
 }
 
 export interface RequestLessonBody {
@@ -77,7 +124,7 @@ export interface RequestLessonBody {
   durationHours: number;
   locationId?: string;
   locationOther?: string;
-  students: InsuranceStudent[];
+  students: RequestStudentBody[];
 }
 
 export interface SubmitRequestBody {
@@ -130,6 +177,7 @@ export interface AdminInsuranceFilter {
   season: string;
   instructorId?: string;
   paymentStatus?: InsurancePaymentStatus;
+  waiver?: 'missing';
   page: number;
   limit: number;
 }

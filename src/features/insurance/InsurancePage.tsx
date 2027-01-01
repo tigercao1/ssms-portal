@@ -211,6 +211,7 @@ function ListView({
   const [, setSearchParams] = useSearchParams();
   const { search } = useLocation();
   const quote = useDraftQuote(state.draft, data);
+  const viewingAs = useIsViewingAs();
   const [confirming, setConfirming] = useState(false);
   const draftLessons = state.draft?.lessons.length ?? 0;
   const hasDraft = draftLessons > 0;
@@ -263,7 +264,9 @@ function ListView({
         records={data.records}
         highlightId={highlightId}
         canCreate={canCreate}
+        canPick={!viewingAs}
         onNew={openDraft}
+        onToast={onToast}
       />
       {confirming && (
         <Modal

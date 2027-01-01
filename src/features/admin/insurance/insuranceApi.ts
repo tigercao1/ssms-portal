@@ -36,6 +36,7 @@ export function recordsQuery(filter: AdminInsuranceFilter) {
   });
   if (filter.instructorId) params.set('instructorId', filter.instructorId);
   if (filter.paymentStatus) params.set('paymentStatus', filter.paymentStatus);
+  if (filter.waiver) params.set('waiver', filter.waiver);
   return params.toString();
 }
 
@@ -43,6 +44,7 @@ export function useInsuranceRecords(filter: AdminInsuranceFilter) {
   return useQuery({
     queryKey: [...insuranceKey, 'records', filter] as const,
     enabled: filter.season !== '',
+    refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
     queryFn: () =>
       api<AdminInsuranceRecordsPage>(
@@ -55,6 +57,7 @@ export function useInsuranceRequests(filter: AdminInsuranceFilter) {
   return useQuery({
     queryKey: [...insuranceKey, 'requests', filter] as const,
     enabled: filter.season !== '',
+    refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
     queryFn: () =>
       api<AdminInsuranceRequestsPage>(
