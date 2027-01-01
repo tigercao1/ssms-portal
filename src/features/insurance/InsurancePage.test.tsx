@@ -213,7 +213,7 @@ describe('InsurancePage list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        '教练自行售出的私人课程，学员签署俱乐部 waiver 后，可按 $10/小时/学员 的标准投保。保险费每雪季 $400 封顶，达到上限后不再收取。',
+        '教练自行售出的私人课程，可按 $10/小时/学员 的标准投保。课程的每位学员都签署俱乐部 waiver 后，该课程才受保。保险费每雪季 $400 封顶，达到上限后不再收取。',
       ),
     ).toBeInTheDocument();
     await waitFor(() =>

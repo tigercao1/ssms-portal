@@ -2276,7 +2276,7 @@ export const en: Messages = {
     title: 'Lesson insurance',
     loadFailed: "Couldn't load your lesson insurance.",
     headerCopy:
-      'For private lessons you sold yourself. Once each student has signed the club waiver, you can insure the lesson at $10 per hour per student. Insurance is capped at $400 a season; nothing more is charged after that.',
+      'For private lessons you sold yourself, at $10 per hour per student. A lesson is covered once each of its students has signed the club waiver. Insurance is capped at $400 a season; nothing more is charged after that.',
     newRequest: 'New insurance request',
     resumeDraft: 'Continue draft',
     noSeason:
