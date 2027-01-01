@@ -12,7 +12,7 @@ const REF_STALE = 5 * 60_000;
 function refQuery(slug: string) {
   return {
     queryKey: ['reference', slug] as const,
-    queryFn: () => api<RefItem[]>(`/reference/${slug}`),
+    queryFn: () => api<RefItem[]>(`/reference/${slug}`, { anonymous: true }),
     staleTime: REF_STALE,
   };
 }
@@ -50,7 +50,7 @@ export const SEASONS_KEY = ['reference', 'seasons'] as const;
 export const useSeasons = () =>
   useQuery({
     queryKey: SEASONS_KEY,
-    queryFn: () => api<Season[]>('/reference/seasons'),
+    queryFn: () => api<Season[]>('/reference/seasons', { anonymous: true }),
     staleTime: REF_STALE,
   });
 

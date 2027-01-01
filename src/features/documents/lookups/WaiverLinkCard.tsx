@@ -23,6 +23,11 @@ export function WaiverLinkCard() {
   }, [copied]);
 
   if (link.error instanceof ApiError && link.error.status === 403) return null;
+  const notCreated =
+    link.error instanceof ApiError &&
+    link.error.status === 404 &&
+    (link.error.body as { reason?: unknown } | undefined)?.reason ===
+      'not_created';
 
   async function copy(lang: WaiverLinkLang) {
     if (!link.data) return;
@@ -44,7 +49,11 @@ export function WaiverLinkCard() {
   return (
     <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-6">
       <p className="min-w-0 flex-1 text-sm text-ink">{s.waiverLinkHint}</p>
-      {link.isError ? (
+      {notCreated ? (
+        <p role="status" className="text-sm text-slate">
+          {t.viewAs.waiverLinkNotCreated}
+        </p>
+      ) : link.isError ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-status-rejected">
             {s.waiverLinkFailed}

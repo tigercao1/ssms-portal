@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';
 import {
   maskReplayAttribute,
+  dropWhileViewingAs,
   maskUrlProperties,
   posthogConfig,
   PRIVATE_TEXT_SELECTOR,
@@ -136,6 +137,7 @@ describe('analytics privacy with the real SDK', () => {
 
   it('drops every recorded leak from reported, uncaught and rejected errors and their causes', async () => {
     expect(posthogConfig.before_send).toEqual([
+      dropWhileViewingAs,
       maskUrlProperties,
       redactExceptionEvent,
     ]);

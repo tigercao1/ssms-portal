@@ -7,6 +7,7 @@ import type { Locale } from '@/i18n/core/types';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/auth/SessionProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { useMyProfile } from '@/features/instructor/api';
 import {
   downloadPresigned,
@@ -77,6 +78,28 @@ function DownloadSigned({ assignmentId }: { assignmentId: string }) {
         </p>
       )}
       {error && <Banner tone="error">{t.onboarding.downloadFailed}</Banner>}
+    </div>
+  );
+}
+
+function ViewingAsDocument({
+  sourceUrl,
+  sourceRecovery,
+}: {
+  sourceUrl: string;
+  sourceRecovery: SourceRecovery;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-4">
+      <Banner>{t.viewAs.documentReadOnly}</Banner>
+      <div className="rounded-lg bg-sunken p-2 sm:p-4">
+        <PdfPages
+          source={sourceUrl}
+          onLoad={sourceRecovery.onLoad}
+          onError={sourceRecovery.onError}
+        />
+      </div>
     </div>
   );
 }
@@ -161,6 +184,7 @@ export function OnboardingDocumentPage() {
   const t = useT();
   const { locale } = useLocale();
   const { user } = useSession();
+  const viewingAs = useIsViewingAs();
   const profile = useMyProfile();
   const { doc, choose } = useLocalizedDocument(assignmentId, locale);
   const complete = useCompleteMyDocument(assignmentId);
@@ -205,9 +229,10 @@ export function OnboardingDocumentPage() {
       ? t.onboarding.alreadyCompleted
       : t.signer.submitFailed
     : null;
-  const draftKey = user?.id
-    ? signingDraftKey(user.id, assignment.id, language)
-    : null;
+  const draftKey =
+    user?.id && !viewingAs
+      ? signingDraftKey(user.id, assignment.id, language)
+      : null;
   const onDone = (result: { assignment: Assignment }) => {
     if (user?.id)
       for (const version of [null, ...availableLanguages])
@@ -261,6 +286,12 @@ export function OnboardingDocumentPage() {
           <Banner tone="error">{t.onboarding.sourceUnavailable}</Banner>
           <BackLink />
         </Card>
+      ) : viewingAs ? (
+        <ViewingAsDocument
+          key={language ?? ''}
+          sourceUrl={sourceUrl}
+          sourceRecovery={sourceRecovery}
+        />
       ) : template.kind === 'read' ? (
         <ReadDocument
           key={language ?? ''}

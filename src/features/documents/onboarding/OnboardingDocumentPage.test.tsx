@@ -25,6 +25,8 @@ import {
   onboardingInsurance,
 } from '@/features/insurance/fixtures';
 import { ProfileViewPage } from '@/features/instructor/ProfileViewPage';
+import { setViewAs } from '@/lib/viewAs';
+import { fakeSession, resetAuth, setSession } from '@/test/supabaseAuth';
 
 vi.mock('../pdf/PdfPages', async () => {
   const m = await import('../testing/fakePdfPages');
@@ -45,6 +47,7 @@ vi.mock('signature_pad', () => ({
     off() {}
   },
 }));
+vi.mock('@/lib/supabase', () => import('@/test/supabaseAuth'));
 vi.mock('@/auth/SessionProvider', () => ({
   useSession: () => ({
     user: { id: 'user-jane', email: 'jane@example.com' },
@@ -119,6 +122,48 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe('OnboardingDocumentPage while an admin views as the instructor', () => {
+  beforeEach(() => {
+    resetAuth();
+    setSession(fakeSession('admin@example.com'));
+    setViewAs({
+      sessionId: 'sess-1',
+      expiresAt: '2026-10-12T15:00:00Z',
+      actorUserId: 'auth-1',
+      instructor: { id: 'inst-1', name: 'Jane', email: 'jane@example.com' },
+    });
+  });
+  afterEach(() => setViewAs(null));
+
+  it('shows the document without the form, sends nothing and leaves device drafts alone', async () => {
+    const draftKey = signingDraftKey('user-jane', 'asg-new');
+    localStorage.setItem(draftKey, '{"kept":true}');
+    const sent: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method !== 'GET') sent.push(request.method);
+    });
+    renderAt('asg-new');
+    expect(
+      await screen.findByRole('heading', { name: 'Code of conduct' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-pages')).toHaveAttribute(
+      'data-source',
+      'https://storage.mock/templates/tpl-conduct/source.pdf',
+    );
+    expect(
+      screen.getByText(/Signing is turned off while viewing/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Sign and submit' }),
+    ).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(localStorage.getItem(draftKey)).toBe('{"kept":true}');
+    expect(sent).toEqual([]);
+    server.events.removeAllListeners('request:start');
+  });
 });
 
 describe('OnboardingDocumentPage — sign', () => {

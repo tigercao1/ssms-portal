@@ -7,7 +7,7 @@ export function shouldRetryQuery(
 ): boolean {
   if (
     error instanceof ApiError &&
-    (error.status === 401 || error.status === 403)
+    (error.status === 0 || error.status === 401 || error.status === 403)
   ) {
     return false;
   }

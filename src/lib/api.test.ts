@@ -11,6 +11,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { api, ApiError, apiWithHeaders } from './api';
+import { onViewAsEnded, setViewAs } from './viewAs';
 
 function mockFetch(status: number, body: unknown) {
   vi.stubGlobal(
@@ -190,5 +191,87 @@ describe('api client', () => {
     mockFetch(401, { message: 'nope' });
     await expect(api('/thing')).rejects.toMatchObject({ status: 401 });
     expect(refreshSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('api client while viewing as someone', () => {
+  const viewing = {
+    sessionId: 'sess-1',
+    expiresAt: '2999-01-01T00:00:00Z',
+    actorUserId: 'auth-admin',
+    instructor: { id: 'inst-1', name: 'Vera', email: 'viewed@example.com' },
+  };
+  const sentHeaders = (i = 0) =>
+    (
+      (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[
+        i
+      ]![1] as RequestInit
+    ).headers as Record<string, string>;
+
+  beforeEach(() => {
+    getAccessToken.mockResolvedValue('tok-123');
+    setViewAs(viewing);
+  });
+  afterEach(() => {
+    setViewAs(null);
+    vi.unstubAllGlobals();
+    refreshSession.mockReset();
+  });
+
+  it('adds X-View-As next to the bearer token, and never on anonymous calls', async () => {
+    mockFetch(200, { ok: true });
+    await api('/me/instructor');
+    expect(sentHeaders()).toMatchObject({
+      Authorization: 'Bearer tok-123',
+      'X-View-As': 'sess-1',
+    });
+    mockFetch(200, []);
+    await api('/reference/languages', { anonymous: true });
+    expect(sentHeaders()).not.toHaveProperty('X-View-As');
+    expect(sentHeaders()).not.toHaveProperty('Authorization');
+    setViewAs(null);
+    mockFetch(200, { ok: true });
+    await api('/me/instructor');
+    expect(sentHeaders()).not.toHaveProperty('X-View-As');
+  });
+
+  it('drops a response that arrives after the identity changed', async () => {
+    let respond: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            respond = resolve;
+          }),
+      ),
+    );
+    const pending = api('/me/instructor');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    setViewAs(null);
+    respond(
+      new Response(JSON.stringify({ name: 'Viewed' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await expect(pending).rejects.toMatchObject({
+      status: 0,
+      body: { code: 'view_as_changed' },
+    });
+  });
+
+  it('reports view_as_ended once and leaves read-only refusals alone', async () => {
+    const ended = vi.fn();
+    const stop = onViewAsEnded(ended);
+    mockFetch(403, { code: 'view_as_read_only' });
+    await expect(
+      api('/me/instructor', { method: 'PATCH', body: {} }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(ended).not.toHaveBeenCalled();
+    mockFetch(403, { code: 'view_as_ended' });
+    await expect(api('/me/instructor')).rejects.toMatchObject({ status: 403 });
+    expect(ended).toHaveBeenCalledTimes(1);
+    stop();
   });
 });

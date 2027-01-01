@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Banner, Button, Card } from '@/components';
 import { buttonClasses } from '@/components/Button';
 import { useLocale, useT } from '@/i18n/core/I18nProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { formatDay, formatMoney } from '@/features/admin/payroll/payrollFormat';
 import { periodDates } from '@/features/lessons/format';
 import type { EarningsStatementPeriod } from '@/lib/types';
@@ -24,6 +25,7 @@ export function EarningsStatementsCard() {
   const { locale } = useLocale();
   const { data } = useMyEarningsStatements();
   const download = useDownloadEarningsStatements();
+  const viewingAs = useIsViewingAs();
   const [selected, setSelected] = useState<string[]>([]);
 
   if (!data || data.state === 'disabled') return null;
@@ -141,7 +143,7 @@ export function EarningsStatementsCard() {
             </Button>
             <Button
               loading={download.isPending}
-              disabled={selected.length === 0}
+              disabled={selected.length === 0 || viewingAs}
               onClick={start}
             >
               {copy.download}

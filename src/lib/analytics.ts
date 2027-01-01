@@ -5,6 +5,7 @@ import {
   POSTHOG_PROXY_PATH,
   POSTHOG_UI_HOST,
 } from './posthogProxy';
+import { isViewingAs } from './viewAs';
 
 export type AnalyticsRole = 'admin' | 'instructor';
 
@@ -334,6 +335,12 @@ export function redactExceptionEvent(
   }
 }
 
+export function dropWhileViewingAs(
+  event: CaptureResult | null,
+): CaptureResult | null {
+  return isViewingAs() ? null : event;
+}
+
 export const posthogConfig: Partial<PostHogConfig> = {
   defaults: '2026-08-30',
   api_host: POSTHOG_PROXY_PATH,
@@ -347,7 +354,7 @@ export const posthogConfig: Partial<PostHogConfig> = {
   mask_personal_data_properties: true,
   custom_personal_data_properties: SENSITIVE_URL_PARAMS,
   capture_exceptions: true,
-  before_send: [maskUrlProperties, redactExceptionEvent],
+  before_send: [dropWhileViewingAs, maskUrlProperties, redactExceptionEvent],
   mask_all_text: true,
   mask_all_element_attributes: true,
   session_recording: {

@@ -25,10 +25,13 @@ import {
 import { DRAFT_KEY_PREFIX, MAX_LESSONS } from './draft';
 import type { MyInsurance } from './types';
 import { expectMaskedInReplay } from '@/test/replayPrivacy';
+import { setViewAs } from '@/lib/viewAs';
+import { fakeSession, resetAuth, setSession } from '@/test/supabaseAuth';
 
 vi.mock('@/auth/SessionProvider', () => ({
   useSession: () => ({ user: { id: 'auth-1' } }),
 }));
+vi.mock('@/lib/supabase', () => import('@/test/supabaseAuth'));
 
 const API = 'http://localhost:3000';
 const DRAFT_KEY = `${DRAFT_KEY_PREFIX}auth-1`;
@@ -178,6 +181,37 @@ const LESSON_2: LessonInput = {
     ['Olivia', true],
   ],
 };
+
+describe('InsurancePage while an admin views as the instructor', () => {
+  afterEach(() => setViewAs(null));
+
+  it('shows the requests but no draft and no way to start one', async () => {
+    serve();
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        idempotencyKey: 'k',
+        lessons: [{ id: 'l1', lessonDate: '2026-12-01', students: [] }],
+      }),
+    );
+    resetAuth();
+    setSession(fakeSession());
+    setViewAs({
+      sessionId: 'sess-1',
+      expiresAt: '2999-01-01T00:00:00Z',
+      actorUserId: 'auth-1',
+      instructor: { id: 'inst-1', name: 'Jane', email: 'jane@example.com' },
+    });
+    await renderPage();
+    expect(screen.getAllByTestId('entry')).toHaveLength(2);
+    expect(screen.queryByTestId('new-request')).toBeNull();
+    expect(screen.queryByTestId('draft-banner')).toBeNull();
+    expect(screen.queryByText(/no season/i)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!)).toMatchObject({
+      idempotencyKey: 'k',
+    });
+  });
+});
 
 describe('InsurancePage list', () => {
   it('lands on the requests with the header, progress and payment note', async () => {

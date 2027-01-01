@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useSession } from '@/auth/SessionProvider';
+import { useViewAs } from '@/auth/ViewAsProvider';
 import { useT } from '@/i18n/core/I18nProvider';
-import { Brandmark, Contour } from '@/components';
+import { Banner, Brandmark, Contour } from '@/components';
 import { LangSwitch } from '@/components/LangSwitch';
 import { cn } from '@/lib/cn';
 import { useMyChecklist } from '@/features/documents/onboarding/queries';
@@ -19,11 +20,13 @@ import {
   MY_INSTRUCTOR_PAGES_GROUP_ID,
 } from './instructorNav';
 import { SidebarLink } from './SidebarLink';
+import { ViewAsBar } from './ViewAsBar';
 
 /** App shell (W1.7): navy contour sidebar + topbar; role-aware nav; responsive. */
 export function AppShell() {
   const t = useT();
   const { isAdmin, user, signOut } = useSession();
+  const { viewing } = useViewAs();
   const [open, setOpen] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -72,7 +75,13 @@ export function AppShell() {
   }, [open]);
 
   return (
-    <div className="grid min-h-screen overflow-x-clip lg:grid-cols-[240px_1fr]">
+    <div
+      className={cn(
+        'grid min-h-screen overflow-x-clip lg:grid-cols-[240px_1fr]',
+        viewing && 'pt-12',
+      )}
+    >
+      {viewing && <ViewAsBar viewing={viewing} />}
       {/* Sidebar */}
       <aside
         id="app-nav"
@@ -80,6 +89,7 @@ export function AppShell() {
           'fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden bg-navy text-white',
           'duration-300 ease-out motion-reduce:transition-none',
           'lg:sticky lg:bottom-auto lg:top-0 lg:z-20 lg:h-screen lg:w-auto lg:visible lg:translate-x-0 lg:transition-none',
+          viewing && 'bottom-0 top-12 lg:top-12 lg:h-[calc(100vh-3rem)]',
           open
             ? 'visible translate-x-0 transition-transform'
             : 'invisible -translate-x-full transition-[transform,visibility]',
@@ -171,7 +181,7 @@ export function AppShell() {
           </button>
           <div className="ml-auto flex items-center gap-4">
             <LangSwitch />
-            {user?.email && (
+            {user?.email && !viewing && (
               <span
                 data-private
                 className="hidden font-mono text-xs text-slate sm:inline"
@@ -182,10 +192,15 @@ export function AppShell() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-8 lg:px-8">
+          {viewing && (
+            <div className="mb-6">
+              <Banner>{t.viewAs.readOnly}</Banner>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
-      <BugReportButton />
+      {!viewing && <BugReportButton />}
     </div>
   );
 }

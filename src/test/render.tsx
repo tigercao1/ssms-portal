@@ -7,6 +7,7 @@ import {
   RouterProvider,
 } from 'react-router-dom';
 import { I18nProvider } from '@/i18n/core/I18nProvider';
+import { ViewAsProvider, type ViewAsNavigate } from '@/auth/ViewAsProvider';
 
 /** Wraps a component in the app providers for tests (W3.5). */
 export function renderWithProviders(
@@ -15,7 +16,13 @@ export function renderWithProviders(
     route = '/',
     staleTime,
     dataRouter = false,
-  }: { route?: string; staleTime?: number; dataRouter?: boolean } = {},
+    navigate = () => undefined,
+  }: {
+    route?: string;
+    staleTime?: number;
+    dataRouter?: boolean;
+    navigate?: ViewAsNavigate;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime } },
@@ -23,7 +30,9 @@ export function renderWithProviders(
   function Providers({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <I18nProvider>{children}</I18nProvider>
+        <I18nProvider>
+          <ViewAsProvider navigate={navigate}>{children}</ViewAsProvider>
+        </I18nProvider>
       </QueryClientProvider>
     );
   }

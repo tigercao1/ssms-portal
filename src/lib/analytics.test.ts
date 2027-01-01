@@ -84,6 +84,7 @@ describe('analytics', () => {
         custom_personal_data_properties: expect.arrayContaining(['t']),
         capture_exceptions: true,
         before_send: [
+          analytics.dropWhileViewingAs,
           analytics.maskUrlProperties,
           analytics.redactExceptionEvent,
         ],
@@ -129,5 +130,23 @@ describe('analytics', () => {
     await waitFor(() =>
       expect(posthog.captureException).toHaveBeenCalledTimes(2),
     );
+  });
+});
+
+describe('analytics while viewing as someone', () => {
+  it('drops every event, so nothing is recorded as the admin or the person', async () => {
+    const analytics = await loadAnalytics('phc_test');
+    const { setViewAs } = await import('./viewAs');
+    const event = { event: 'page_viewed', properties: {} } as never;
+    expect(analytics.dropWhileViewingAs(event)).toBe(event);
+    setViewAs({
+      sessionId: 'sess-1',
+      expiresAt: '2999-01-01T00:00:00Z',
+      actorUserId: 'auth-admin',
+      instructor: { id: 'inst-1', name: null, email: 'viewed@example.com' },
+    });
+    expect(analytics.dropWhileViewingAs(event)).toBeNull();
+    setViewAs(null);
+    expect(analytics.dropWhileViewingAs(event)).toBe(event);
   });
 });

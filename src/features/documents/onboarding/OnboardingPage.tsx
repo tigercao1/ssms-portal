@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Button, Card, Spinner } from '@/components';
 import { useLocale, useT } from '@/i18n/core/I18nProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import type { Messages } from '@/i18n/core/types';
 import { localizeField } from '@/i18n/core/localize';
 import { formatDate } from '@/lib/date';
@@ -164,6 +165,7 @@ function CertRow({
 }) {
   const t = useT();
   const { locale } = useLocale();
+  const viewingAs = useIsViewingAs();
   const label = certificationLabel({ ...item, isPartial: false }, t);
   const needsUpload =
     item.state === 'missing' ||
@@ -191,7 +193,7 @@ function CertRow({
         />
       }
       action={
-        needsUpload || canReplace ? (
+        (needsUpload || canReplace) && !viewingAs ? (
           <Button
             size="sm"
             variant={needsUpload ? 'secondary' : 'ghost'}
