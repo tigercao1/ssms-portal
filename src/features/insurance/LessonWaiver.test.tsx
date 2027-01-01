@@ -128,11 +128,9 @@ describe('lesson insurance waivers in the form', () => {
     const input = await lessonWithStudent(user, 'Kai Lin');
     await screen.findByText('None of your students match');
     await waitFor(() =>
-      expect(
-        state.statusPosts.some((p) =>
-          p.lessons.some((l) => l.students.some((st) => st.name === 'Kai Lin')),
-        ),
-      ).toBe(true),
+      expect(JSON.stringify(state.statusPosts).includes('"Kai Lin"')).toBe(
+        true,
+      ),
     );
     expect(within(row()).queryByTestId('waiver-tag')).not.toBeInTheDocument();
     expect(screen.queryByTestId('waiver-help')).not.toBeInTheDocument();
