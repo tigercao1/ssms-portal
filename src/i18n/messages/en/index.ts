@@ -2288,7 +2288,7 @@ export const en: Messages = {
     emptyBody:
       'One request can cover several lessons. Once submitted, it shows up here as one entry.',
     paymentNote:
-      'Insurance is paid offline by e-Transfer. The status changes to Paid once an admin confirms the payment.',
+      'Pay by e-Transfer to {email}. The status changes to Paid once an admin confirms the payment.',
     progressLabel: 'Season cap progress',
     progressTotal: 'Season total {amount} / {cap}',
     progressRemaining: '{amount} more until the cap; free after that',

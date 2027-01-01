@@ -7,6 +7,8 @@ import { RecordStatusCell, RequestStatusPill } from './RecordStatus';
 import { dollars, fill } from './money';
 import type { InsuranceRecord, InsuranceRequest } from './types';
 
+const PAYMENT_EMAIL = 'payment@ssnow.club';
+
 type Entry =
   | {
       kind: 'request';
@@ -57,6 +59,7 @@ export function RequestList({
   const s = f.s;
   const headingId = useId();
   const entries = entriesOf(requests, records);
+  const [noteBefore, noteAfter] = s.paymentNote.split('{email}');
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2">
@@ -104,7 +107,13 @@ export function RequestList({
         >
           i
         </span>
-        {s.paymentNote}
+        <span data-testid="payment-note">
+          {noteBefore}
+          <strong className="whitespace-nowrap font-bold">
+            {PAYMENT_EMAIL}
+          </strong>
+          {noteAfter}
+        </span>
       </p>
     </section>
   );
