@@ -25,7 +25,7 @@ export const SUGGEST_MIN_LENGTH = 2;
 
 export function useMyInsurance(season: string | null = null) {
   return useQuery({
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: 'always',
     queryKey: season ? [...MY_INSURANCE_KEY, { season }] : MY_INSURANCE_KEY,
     queryFn: () =>
       api<MyInsurance>(

@@ -55,7 +55,11 @@ afterEach(() => {
   setViewAs(null);
 });
 
-async function renderPage(route = '/insurance/new', locale = 'en') {
+async function renderPage(
+  route = '/insurance/new',
+  locale = 'en',
+  staleTime?: number,
+) {
   if (locale === 'zh-CN') localStorage.setItem('ssms.locale', 'zh-CN');
   const user = userEvent.setup();
   const page = <InsurancePage />;
@@ -65,7 +69,7 @@ async function renderPage(route = '/insurance/new', locale = 'en') {
       <Route path="/insurance/new" element={page} />
       <Route path="/insurance/new/review" element={page} />
     </Routes>,
-    { route },
+    { route, staleTime },
   );
   await screen.findAllByRole('heading', { level: 1 });
   return user;
@@ -374,6 +378,33 @@ describe('registered lessons', () => {
     );
     expect(within(entry).queryByTestId('not-covered')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Updated Sam Twin');
+  });
+
+  it('turns a registered student Signed when the instructor comes back to the tab', async () => {
+    serve(waiting());
+    const lesson = state.data.requests[0]!.lessons[0]!;
+    const student = lesson.students[0]!;
+    Object.assign(student, { name: 'Theo Park', match: 'none' });
+    const user = await renderPage('/insurance', 'en', 30_000);
+    const entry = screen.getByTestId('entry');
+    await user.click(within(entry).getByRole('button', { expanded: false }));
+    expect(within(entry).getByTestId('waiver-tag')).toHaveTextContent(
+      'Waiting for waiver',
+    );
+    Object.assign(student, {
+      waiver: 'signed',
+      signedAt: '2027-01-02T15:00:00Z',
+      ref: 'ref-theo',
+      match: 'name',
+    });
+    lesson.waiversComplete = true;
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(within(entry).getByTestId('waiver-tag')).toHaveTextContent(
+        'Signed Jan 2, 2027',
+      ),
+    );
+    expect(within(entry).queryByTestId('not-covered')).not.toBeInTheDocument();
   });
 
   it('shows statuses but no pick while an admin views as the instructor', async () => {
