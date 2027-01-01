@@ -259,9 +259,14 @@ describe('ViewAsProvider', () => {
     expect(screen.getByText('viewing: Vera Viewed')).toBeInTheDocument();
   });
 
-  it('ends after the session expires', async () => {
+  it('ends after the session expires, telling the server why', async () => {
+    const endUrls: string[] = [];
     server.use(
       http.post(`${API}/admin/view-as`, () => HttpResponse.json(started(150))),
+      http.delete(`${API}/admin/view-as/:id`, ({ request }) => {
+        endUrls.push(new URL(request.url).search);
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
     setSession(adminSession());
     renderProbe();
@@ -271,6 +276,7 @@ describe('ViewAsProvider', () => {
       `/admin/instructors/${INSTRUCTOR_ID}`,
       { viewAsEnded: { reason: 'expired', name: 'Vera Viewed' } },
     );
+    await waitFor(() => expect(endUrls).toEqual(['?reason=expired']));
   });
 
   it('ends the session on the server as a sign-out before signing out', async () => {

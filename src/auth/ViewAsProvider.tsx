@@ -73,7 +73,10 @@ export function ViewAsProvider({
       const current = getViewAs();
       if (!current) return;
       switchIdentity(null);
-      const query = reason === 'signed_out' ? '?reason=signed_out' : '';
+      const query =
+        reason === 'signed_out' || reason === 'expired'
+          ? `?reason=${reason}`
+          : '';
       const closed = api(`/admin/view-as/${current.sessionId}${query}`, {
         method: 'DELETE',
       }).catch(() => undefined);
