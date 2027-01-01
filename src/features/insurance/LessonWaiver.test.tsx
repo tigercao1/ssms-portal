@@ -122,6 +122,27 @@ describe('lesson insurance waivers in the form', () => {
     ]);
   });
 
+  it('keeps the waiver status out of the way while the suggestions are open', async () => {
+    serve();
+    const user = await renderPage();
+    const input = await lessonWithStudent(user, 'Kai Lin');
+    await screen.findByText('None of your students match');
+    await waitFor(() =>
+      expect(
+        state.statusPosts.some((p) =>
+          p.lessons.some((l) => l.students.some((st) => st.name === 'Kai Lin')),
+        ),
+      ).toBe(true),
+    );
+    expect(within(row()).queryByTestId('waiver-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('waiver-help')).not.toBeInTheDocument();
+    fireEvent.blur(input);
+    expect(within(row()).getByTestId('waiver-tag')).toHaveTextContent(
+      'Waiting for waiver',
+    );
+    expect(screen.getByTestId('waiver-help')).toBeInTheDocument();
+  });
+
   it('picks with the keyboard and clears the pick when the name is edited', async () => {
     serve();
     const user = await renderPage();

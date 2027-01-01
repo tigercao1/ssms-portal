@@ -60,7 +60,8 @@ export function StudentRow({
   const keys = useSuggestionKeys(options, showList, choose, () =>
     setOpen(false),
   );
-  const shown = status && status.name === student.name.trim() ? status : null;
+  const shown =
+    !showList && status && status.name === student.name.trim() ? status : null;
   const needsHelp =
     shown !== null &&
     student.name.trim() !== '' &&
