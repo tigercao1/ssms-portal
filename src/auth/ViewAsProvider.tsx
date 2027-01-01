@@ -49,7 +49,6 @@ export function targetName(target: ViewAsTarget): string {
   return target.name?.trim() || target.email;
 }
 
-/** Owns the tab's View as session: starting, ending, expiry and the cache switch. */
 export function ViewAsProvider({
   children,
   navigate,

@@ -63,7 +63,6 @@ export function RequireOwnInstructorRecord({
   );
 }
 
-/** Sends pages that only change things back to `to` while viewing as someone. */
 export function NotWhileViewingAs({
   to,
   children,
