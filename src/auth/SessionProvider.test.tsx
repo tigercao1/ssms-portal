@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth, fakeSession, resetAuth, setSession } from '@/test/supabaseAuth';
 import { SessionProvider, useSession } from './SessionProvider';
+import { ViewAsProvider } from './ViewAsProvider';
 
 vi.mock('@/lib/supabase', () => import('@/test/supabaseAuth'));
 
@@ -26,7 +27,9 @@ afterEach(() => vi.clearAllMocks());
 
 function Providers({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <ViewAsProvider navigate={() => undefined}>{children}</ViewAsProvider>
+    </QueryClientProvider>
   );
 }
 

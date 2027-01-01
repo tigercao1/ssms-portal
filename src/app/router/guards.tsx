@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSession } from '@/auth/SessionProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { useT } from '@/i18n/core/I18nProvider';
 import { Banner, Card, Spinner } from '@/components';
 import { useOwnInstructorRecord } from '@/features/admin/ownInstructor';
@@ -60,6 +61,18 @@ export function RequireOwnInstructorRecord({
       <Spinner className="h-7 w-7" />
     </div>
   );
+}
+
+/** Sends pages that only change things back to `to` while viewing as someone. */
+export function NotWhileViewingAs({
+  to,
+  children,
+}: {
+  to: string;
+  children: ReactNode;
+}) {
+  if (useIsViewingAs()) return <Navigate to={to} replace />;
+  return <>{children}</>;
 }
 
 /** Role-aware landing: admins → /admin, instructors → /profile. */

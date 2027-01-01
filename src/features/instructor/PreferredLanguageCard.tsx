@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useT } from '@/i18n/core/I18nProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { Banner, Card, Field, Select } from '@/components';
 import { useUpdateProfile } from './api';
 import { isNonAffiliated } from '@/lib/instructorType';
@@ -12,6 +13,7 @@ export function PreferredLanguageCard({
 }) {
   const t = useT();
   const update = useUpdateProfile();
+  const viewingAs = useIsViewingAs();
   const [saved, setSaved] = useState(false);
   const selected =
     (update.isPending && update.variables.preferredLanguage) ||
@@ -39,7 +41,7 @@ export function PreferredLanguageCard({
           <Select
             {...p}
             value={selected}
-            disabled={update.isPending}
+            disabled={update.isPending || viewingAs}
             onChange={(e) =>
               changeLanguage(e.target.value as PreferredLanguage)
             }

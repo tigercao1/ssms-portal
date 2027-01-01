@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Banner, Button, Card } from '@/components';
 import { buttonClasses } from '@/components/Button';
 import { useT } from '@/i18n/core/I18nProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { useDownloadEmploymentLetter, useMyEmploymentLetter } from './api';
 import { saveBlob } from './saveBlob';
 
@@ -11,6 +12,7 @@ export function EmploymentLetterCard() {
   const t = useT();
   const { data } = useMyEmploymentLetter();
   const download = useDownloadEmploymentLetter();
+  const viewingAs = useIsViewingAs();
 
   if (!data || data.state === 'disabled') return null;
 
@@ -83,6 +85,7 @@ export function EmploymentLetterCard() {
           <Button
             className="self-start"
             loading={download.isPending}
+            disabled={viewingAs}
             onClick={() =>
               download.mutate(undefined, {
                 onSuccess: (blob) => saveBlob(EMPLOYMENT_LETTER_FILENAME, blob),

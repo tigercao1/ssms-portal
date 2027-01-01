@@ -2593,6 +2593,22 @@ export const en: Messages = {
     notFound: "This report doesn't exist, or the link is broken.",
     backToList: 'Back to bug reports',
   },
+  viewAs: {
+    button: 'View as',
+    startFailed: 'Could not start View as. Try again.',
+    bar: 'Viewing as {name} (read-only)',
+    minutesLeft: '{minutes} min left',
+    exit: 'Exit',
+    readOnly:
+      'You are seeing this person’s pages. Saving, signing, uploading and submitting are turned off.',
+    exited: 'You stopped viewing as {name}.',
+    ended: 'Viewing as {name} ended.',
+    expired: 'Viewing as {name} ended after 30 minutes.',
+    documentReadOnly:
+      'This is the document as this person sees it. Signing is turned off while viewing.',
+    waiverLinkNotCreated:
+      'This person has not opened their waiver link yet, so there is no link to show.',
+  },
   validation: {
     required: 'This field is required.',
     maxLen: 'Too long.',

@@ -1,5 +1,6 @@
 import { env } from './env';
 import { getAccessToken, supabase } from './supabase';
+import { reportViewAsEnded, viewAsEpoch, viewAsSessionId } from './viewAs';
 
 /** Normalized API error thrown by {@link api}. */
 export class ApiError extends Error {
@@ -20,7 +21,7 @@ interface RequestOptions {
   contentType?: string;
   /** Return the response body as text instead of parsing JSON. */
   responseType?: 'json' | 'text' | 'blob';
-  /** Skip attaching the bearer token (public/health calls). */
+  /** Skip attaching the bearer token and X-View-As (public/health calls). */
   anonymous?: boolean;
   signal?: AbortSignal;
 }
@@ -70,10 +71,14 @@ export async function apiWithHeaders<T>(
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm)
     headers['Content-Type'] = contentType ?? 'application/json';
+  const epoch = viewAsEpoch();
+  const viewAs = anonymous ? null : viewAsSessionId();
   if (!anonymous) {
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
+    if (viewAs) headers['X-View-As'] = viewAs;
   }
+  if (viewAsEpoch() !== epoch) throw identityChanged();
 
   const res = await fetch(`${env.apiBaseUrl}${path}`, {
     method,
@@ -86,6 +91,7 @@ export async function apiWithHeaders<T>(
           : JSON.stringify(body),
     signal,
   });
+  if (viewAsEpoch() !== epoch) throw identityChanged();
 
   if (res.status === 401) {
     await supabase.auth.signOut();
@@ -93,12 +99,17 @@ export async function apiWithHeaders<T>(
   }
   if (res.status === 403) await refreshSessionQuietly();
 
-  if (responseType === 'blob' && res.ok)
-    return { data: (await res.blob()) as T, headers: res.headers };
+  if (responseType === 'blob' && res.ok) {
+    const blob = await res.blob();
+    if (viewAsEpoch() !== epoch) throw identityChanged();
+    return { data: blob as T, headers: res.headers };
+  }
   const text = await res.text();
+  if (viewAsEpoch() !== epoch) throw identityChanged();
   if (responseType === 'text' && res.ok)
     return { data: text as T, headers: res.headers };
   const data = text ? parseBody(text, responseType) : undefined;
+  if (viewAs && res.status === 403 && isViewAsEnded(data)) reportViewAsEnded();
 
   if (!res.ok) {
     const message =
@@ -108,6 +119,18 @@ export async function apiWithHeaders<T>(
   }
 
   return { data: data as T, headers: res.headers };
+}
+
+export const VIEW_AS_CHANGED = 'view_as_changed';
+
+function identityChanged(): ApiError {
+  return new ApiError(0, 'View as changed during the request', {
+    code: VIEW_AS_CHANGED,
+  });
+}
+
+function isViewAsEnded(data: unknown): boolean {
+  return (data as { code?: unknown } | undefined)?.code === 'view_as_ended';
 }
 
 async function refreshSessionQuietly(): Promise<void> {

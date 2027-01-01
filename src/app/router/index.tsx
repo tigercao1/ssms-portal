@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import {
   HomeRedirect,
+  NotWhileViewingAs,
   RequireAdmin,
   RequireAuth,
   RequireEmailVerified,
@@ -98,17 +99,35 @@ export const router = createBrowserRouter([
                 ),
                 children: [
                   { path: '/profile', element: <ProfileViewPage /> },
-                  { path: '/profile/edit', element: <EditProfilePage /> },
+                  {
+                    path: '/profile/edit',
+                    element: (
+                      <NotWhileViewingAs to="/profile">
+                        <EditProfilePage />
+                      </NotWhileViewingAs>
+                    ),
+                  },
                   { path: '/onboarding', element: <OnboardingPage /> },
                   {
                     path: '/onboarding/:assignmentId',
                     element: <OnboardingDocumentPage />,
                   },
                   { path: '/insurance', element: <InsurancePage /> },
-                  { path: '/insurance/new', element: <InsurancePage /> },
+                  {
+                    path: '/insurance/new',
+                    element: (
+                      <NotWhileViewingAs to="/insurance">
+                        <InsurancePage />
+                      </NotWhileViewingAs>
+                    ),
+                  },
                   {
                     path: '/insurance/new/review',
-                    element: <InsurancePage />,
+                    element: (
+                      <NotWhileViewingAs to="/insurance">
+                        <InsurancePage />
+                      </NotWhileViewingAs>
+                    ),
                   },
                   {
                     path: '/lessons',

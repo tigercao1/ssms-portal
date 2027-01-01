@@ -38,6 +38,28 @@ beforeEach(() => {
 });
 
 describe('MyStudentsPage', () => {
+  it('explains a waiver link that was never opened instead of showing an error', async () => {
+    setup();
+    server.use(
+      http.get(`${API}/me/students/waiver-link`, () =>
+        HttpResponse.json(
+          {
+            statusCode: 404,
+            message: 'This waiver link has not been opened yet',
+            reason: 'not_created',
+          },
+          { status: 404 },
+        ),
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'This person has not opened their waiver link yet, so there is no link to show.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('lists students with a Signed or Not signed badge and the signed date', async () => {
     setup();
     expect(

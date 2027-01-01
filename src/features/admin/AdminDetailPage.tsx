@@ -32,6 +32,7 @@ import { AdminProfileEditor } from './AdminProfileEditor';
 import { ShopifyInstructorPanel } from './ShopifyInstructorPanel';
 import { InstructorCalendarCard } from './InstructorCalendarCard';
 import { InstructorEmailCard } from './InstructorEmailCard';
+import { ViewAsButton, ViewAsEndedBanner } from './ViewAsButton';
 import { InstructorDocumentsSection } from '@/features/documents/admin/InstructorDocumentsSection';
 import type {
   AdminInstructorRecord,
@@ -66,6 +67,7 @@ export function AdminDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <ViewAsEndedBanner />
       <div className="flex items-center justify-between">
         <Link to="/admin/instructors" className="text-sm text-navy hover:underline">
           ← {t.admin.listTitle}
@@ -76,9 +78,12 @@ export function AdminDetailPage() {
         </div>
       </div>
 
-      <div data-private className="flex flex-col gap-1">
-        <h1 className="text-2xl">{name}</h1>
-        <p className="font-mono text-xs text-slate">{rec.email}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div data-private className="flex flex-col gap-1">
+          <h1 className="text-2xl">{name}</h1>
+          <p className="font-mono text-xs text-slate">{rec.email}</p>
+        </div>
+        <ViewAsButton instructorId={rec.id} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">

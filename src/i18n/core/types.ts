@@ -2336,6 +2336,19 @@ export interface Messages {
     notFound: string;
     backToList: string;
   };
+  viewAs: {
+    button: string;
+    startFailed: string;
+    bar: string;
+    minutesLeft: string;
+    exit: string;
+    readOnly: string;
+    exited: string;
+    ended: string;
+    expired: string;
+    documentReadOnly: string;
+    waiverLinkNotCreated: string;
+  };
   validation: {
     required: string;
     maxLen: string;

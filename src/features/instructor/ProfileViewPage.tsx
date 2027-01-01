@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useT } from '@/i18n/core/I18nProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { Banner, Button, Card, Spinner, StatusPill } from '@/components';
 import { useMyGoLive, useMyProfile } from './api';
 import { GoLiveBanner, LivePill } from './goLive';
@@ -38,6 +39,7 @@ function statusBanner(profile: InstructorProfile, t: ReturnType<typeof useT>) {
 /** W2.1 — instructor self profile view + status banner. */
 export function ProfileViewPage() {
   const t = useT();
+  const viewingAs = useIsViewingAs();
   const { data: profile, isLoading, isError } = useMyProfile();
   const basic = isNonAffiliated(profile);
   const goLiveEnabled = Boolean(
@@ -75,9 +77,11 @@ export function ProfileViewPage() {
             {readiness && <LivePill live={readiness.live} />}
           </div>
         </div>
-        <Link to="/profile/edit">
-          <Button>{t.profile.editProfile}</Button>
-        </Link>
+        {!viewingAs && (
+          <Link to="/profile/edit">
+            <Button>{t.profile.editProfile}</Button>
+          </Link>
+        )}
       </div>
 
       {goLiveEnabled

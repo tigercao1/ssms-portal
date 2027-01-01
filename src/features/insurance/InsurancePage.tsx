@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Banner, Button, Card, Modal, Spinner } from '@/components';
 import { useSession } from '@/auth/SessionProvider';
+import { useIsViewingAs } from '@/auth/ViewAsProvider';
 import { useT } from '@/i18n/core/I18nProvider';
 import { cn } from '@/lib/cn';
 import {
@@ -122,6 +123,12 @@ function PageHeader({
   );
 }
 
+const NO_DRAFT: DraftState = {
+  draft: null,
+  update: () => undefined,
+  discard: () => undefined,
+};
+
 function InsuranceBody({
   data,
   mode,
@@ -130,7 +137,9 @@ function InsuranceBody({
   mode: DraftMode | null;
 }) {
   const { user } = useSession();
-  const state = useInsuranceDraft(user?.id ?? 'anonymous');
+  const viewingAs = useIsViewingAs();
+  const storedDraft = useInsuranceDraft(user?.id ?? 'anonymous');
+  const state = viewingAs ? NO_DRAFT : storedDraft;
   const desktop = useIsDesktop();
   const { toast, showToast } = useToast({ topOnPhones: true });
   const location = useLocation();
@@ -149,7 +158,7 @@ function InsuranceBody({
     );
   }, [submitted, showToast, navigate, location.search, s.submittedToast]);
 
-  const canCreate = data.season !== null;
+  const canCreate = data.season !== null && !viewingAs;
   const list = (
     <ListView
       data={data}
@@ -220,7 +229,7 @@ function ListView({
           ) : null
         }
       />
-      {!canCreate && <Banner tone="pending">{s.noSeason}</Banner>}
+      {data.season === null && <Banner tone="pending">{s.noSeason}</Banner>}
       <ProgressCard
         data={data}
         draftCents={

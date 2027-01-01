@@ -12,11 +12,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { identifyUser, resetUser, track } from '@/lib/analytics';
+import { useViewAsForSession } from './ViewAsProvider';
 
 interface SessionValue {
   session: Session | null;
   user: User | null;
-  /** Server-set role from the verified JWT app_metadata (ADMIN_ROLE_PLAN.md). */
+  /** Server-set role from the verified JWT app_metadata (ADMIN_ROLE_PLAN.md); `instructor` while viewing as someone. */
   role: 'admin' | 'instructor' | null;
   isAdmin: boolean;
   emailVerified: boolean;
@@ -67,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const userId = session?.user?.id ?? null;
   const role = readRole(session?.user ?? null);
   const identifiedUserId = useRef<string | null>(null);
+  const { viewing, end: endViewAs } = useViewAsForSession();
 
   useEffect(() => {
     if (loading) return;
@@ -77,21 +79,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     track('signed_out');
+    await endViewAs('signed_out');
     await supabase.auth.signOut();
-  }, []);
+  }, [endViewAs]);
 
   const value = useMemo<SessionValue>(() => {
     const user = session?.user ?? null;
+    const effectiveRole = viewing && user ? 'instructor' : readRole(user);
     return {
       session,
       user,
-      role: readRole(user),
-      isAdmin: readRole(user) === 'admin',
+      role: effectiveRole,
+      isAdmin: effectiveRole === 'admin',
       emailVerified: Boolean(user?.email_confirmed_at),
       loading,
       signOut,
     };
-  }, [session, loading, signOut]);
+  }, [session, viewing, loading, signOut]);
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
