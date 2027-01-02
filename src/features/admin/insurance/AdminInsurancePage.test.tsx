@@ -525,6 +525,65 @@ describe('AdminInsurancePage', () => {
     });
   });
 
+  it('filters to lessons missing a waiver and shows each student status', async () => {
+    records = [
+      adminRecord({
+        id: 'w-1',
+        recordNo: 'INS-20270101-0003',
+        lessonDate: '2027-01-10',
+        paymentStatus: 'unpaid',
+        paidOn: null,
+        students: [
+          {
+            id: 'st-1',
+            name: 'Riley Student',
+            waiverConfirmed: true,
+            waiver: 'signed',
+            signedAt: '2026-12-31T15:00:00Z',
+            ref: 'r1',
+            match: 'name',
+          },
+          {
+            id: 'st-2',
+            name: 'Jordan Sample',
+            waiverConfirmed: false,
+            waiver: 'signed_after_lesson',
+            signedAt: '2027-01-11T15:00:00Z',
+            ref: 'r2',
+            match: 'picked',
+          },
+        ],
+        waiversComplete: false,
+        missingWaivers: 1,
+      }),
+    ];
+    const user = await renderPage();
+    const table = await screen.findByRole('table', { name: 'Records' });
+    expect(
+      within(table)
+        .getAllByTestId('record-student')
+        .map((r) => r.textContent),
+    ).toEqual([
+      'Riley Student✓\u00a0Signed Dec 31, 2026',
+      'Jordan SampleSigned after the lesson',
+    ]);
+    expect(within(table).getByTestId('not-covered')).toHaveTextContent(
+      'Not covered until all waivers are signed',
+    );
+    await user.selectOptions(
+      screen.getByLabelText('Waivers'),
+      'Missing a waiver, soonest first',
+    );
+    await waitFor(() =>
+      expect(recordQueries.at(-1)!.get('waiver')).toBe('missing'),
+    );
+    expect(recordQueries.at(-1)!.get('page')).toBe('1');
+    await user.selectOptions(screen.getByLabelText('Waivers'), 'All lessons');
+    await waitFor(() =>
+      expect(recordQueries.at(-1)!.has('waiver')).toBe(false),
+    );
+  });
+
   it('switches seasons', async () => {
     const user = await renderPage();
     await user.selectOptions(screen.getByLabelText('Season'), '2025/26');

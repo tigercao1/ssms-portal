@@ -12,7 +12,8 @@ export const OTHER_LOCATION = 'other';
 export interface DraftStudent {
   id: string;
   name: string;
-  waiverConfirmed: boolean;
+  ref?: string | null;
+  waiverConfirmed?: boolean;
 }
 
 export interface DraftLesson {
@@ -32,7 +33,7 @@ export interface InsuranceDraft {
   showErrors: boolean;
 }
 
-export type IssueField = 'date' | 'students' | 'name' | 'waiver';
+export type IssueField = 'date' | 'students' | 'name';
 
 export interface DraftIssue {
   lessonId: string;
@@ -66,7 +67,7 @@ export function newLesson(): DraftLesson {
 }
 
 export function newStudent(): DraftStudent {
-  return { id: newId(), name: '', waiverConfirmed: false };
+  return { id: newId(), name: '', ref: null };
 }
 
 export function duplicateLesson(lesson: DraftLesson): DraftLesson {
@@ -147,15 +148,6 @@ export function validateDraft(
           field: 'name',
           message: fill(s.errName, { n, m: j + 1 }),
         });
-      if (!student.waiverConfirmed)
-        issues.push({
-          lessonId: lesson.id,
-          studentId: student.id,
-          field: 'waiver',
-          message: name
-            ? fill(s.errWaiver, { n, name })
-            : fill(s.errWaiverNoName, { n, m: j + 1 }),
-        });
     });
   });
   return issues;
@@ -173,7 +165,19 @@ export function draftBody(draft: InsuranceDraft): SubmitRequestBody {
         l.locationOther.trim() && { locationOther: l.locationOther.trim() }),
       students: l.students.map((s) => ({
         name: s.name.trim(),
-        waiverConfirmed: s.waiverConfirmed,
+        ...(s.ref && { ref: s.ref }),
+      })),
+    })),
+  };
+}
+
+export function statusBody(lessons: readonly DraftLesson[]) {
+  return {
+    lessons: lessons.map((l) => ({
+      ...(l.lessonDate && { lessonDate: l.lessonDate }),
+      students: l.students.map((s) => ({
+        name: s.name.trim(),
+        ...(s.ref && { ref: s.ref }),
       })),
     })),
   };

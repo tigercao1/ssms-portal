@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { useLocale, useT } from '@/i18n/core/I18nProvider';
 import { formatShortDay } from '@/features/admin/payroll/payrollFormat';
 import { cn } from '@/lib/cn';
 import { BILLED_STUDENTS_MAX, dollars, fill } from './money';
 import type { InsuranceRecord, InsuranceStudent } from './types';
+import { NotCoveredNote, WaiverTag } from './WaiverTag';
 
 export interface TreeLesson {
   key: string;
@@ -13,6 +15,9 @@ export interface TreeLesson {
   listCents: number;
   amountCents: number;
   seasonPass: boolean;
+  waiversComplete?: boolean;
+  voided?: boolean;
+  recordId?: string;
 }
 
 export function useInsuranceText() {
@@ -49,6 +54,9 @@ export function treeLessonOf(record: InsuranceRecord): TreeLesson {
     listCents: record.listCents,
     amountCents: record.amountCents,
     seasonPass: record.coverage === 'season_pass',
+    waiversComplete: record.waiversComplete,
+    voided: record.paymentStatus === 'voided',
+    recordId: record.id,
   };
 }
 
@@ -88,9 +96,11 @@ export function PriceLabel({
 export function LessonTree({
   lessons,
   withFormula = false,
+  studentAction,
 }: {
   lessons: TreeLesson[];
   withFormula?: boolean;
+  studentAction?: (lesson: TreeLesson, student: InsuranceStudent) => ReactNode;
 }) {
   const f = useInsuranceText();
   return (
@@ -150,14 +160,24 @@ export function LessonTree({
                   <span data-private className="break-words">
                     {st.name}
                   </span>
-                  {st.waiverConfirmed && (
-                    <span className="text-xs font-semibold text-status-approved">
-                      {f.s.waiverTick}
-                    </span>
+                  {st.waiver ? (
+                    <WaiverTag
+                      status={st.waiver}
+                      signedAt={st.signedAt}
+                      match={st.match}
+                    />
+                  ) : (
+                    st.waiverConfirmed && (
+                      <WaiverTag status="confirmed_by_instructor" />
+                    )
                   )}
+                  {studentAction?.(l, st)}
                 </li>
               ))}
             </ul>
+            {l.waiversComplete === false && !l.voided && (
+              <NotCoveredNote className="mt-1.5" />
+            )}
           </li>
         );
       })}

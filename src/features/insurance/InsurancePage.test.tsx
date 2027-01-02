@@ -133,30 +133,21 @@ async function addLesson(user: User, input: LessonInput, en = true) {
       c.getByLabelText(en ? 'Other ski area' : '其他雪场名称'),
       input.other,
     );
-  for (const [i, [name, tick]] of (input.students ?? []).entries()) {
+  for (const [i, [name]] of (input.students ?? []).entries()) {
     await user.click(
       c.getByRole('button', { name: en ? '+ Add student' : '＋ 添加学员' }),
     );
     if (name)
       await user.type(
-        c.getByRole('textbox', {
+        c.getByRole('combobox', {
           name: en
             ? `Lesson ${n} student ${i + 1} name`
             : `第 ${n} 节第 ${i + 1} 名学员姓名`,
         }),
         name,
       );
-    if (tick) await user.click(waiverBox(n, i + 1, en));
   }
   return card;
-}
-
-function waiverBox(lesson: number, student: number, en = true) {
-  return screen.getByRole('checkbox', {
-    name: en
-      ? `Lesson ${lesson} student ${student} signed the club waiver`
-      : `第 ${lesson} 节第 ${student} 名学员已签俱乐部 waiver`,
-  });
 }
 
 const LESSON_1: LessonInput = {
@@ -222,7 +213,7 @@ describe('InsurancePage list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        '教练自行售出的私人课程，学员签署俱乐部 waiver 后，可按 $10/小时/学员 的标准投保。保险费每雪季 $400 封顶，达到上限后不再收取。',
+        '教练自行售出的私人课程，可按 $10/小时/学员 的标准投保。课程的每位学员都签署俱乐部 waiver 后，该课程才受保。保险费每雪季 $400 封顶，达到上限后不再收取。',
       ),
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -319,7 +310,7 @@ describe('InsurancePage list', () => {
     const lesson = {
       lessonDate: '2026-12-01',
       durationHours: 1,
-      students: [{ name: 'A', waiverConfirmed: true }],
+      students: [{ name: 'A' }],
     };
     serve(
       myInsurance({
@@ -542,7 +533,7 @@ describe('InsurancePage list', () => {
 });
 
 describe('InsurancePage on phones', () => {
-  it('builds two lessons, is blocked on the unticked waiver, then submits one $50 request', async () => {
+  it('builds two lessons and submits one $50 request before anyone has signed', async () => {
     serve();
     const { user } = await renderPage();
     await user.click(screen.getByTestId('new-request'));
@@ -579,30 +570,6 @@ describe('InsurancePage on phones', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Review & submit' }));
-    const alert = screen.getByTestId('error-box');
-    expect(alert).toHaveTextContent("Can't submit yet. Fix these first:");
-    expectMaskedInReplay(
-      within(alert).getByRole('button', {
-        name: "Lesson 2: Leo hasn't confirmed the waiver",
-      }),
-    );
-    expect(
-      within(alert).getByRole('button', {
-        name: "Lesson 2: Leo hasn't confirmed the waiver",
-      }),
-    ).toBeInTheDocument();
-    expect(cards()[1]).toHaveAttribute('aria-invalid', 'true');
-    expect(cards()[0]).toHaveAttribute('aria-invalid', 'false');
-    expect(within(cards()[1]!).getByTestId('student-error')).toHaveTextContent(
-      "Lesson 2: Leo hasn't confirmed the waiver",
-    );
-    await waitFor(() => expect(waiverBox(2, 2)).toHaveFocus());
-    expect(path()).toBe('/insurance/new');
-    expect(state.posts).toHaveLength(0);
-
-    await user.click(waiverBox(2, 2));
-    expect(screen.queryByTestId('error-box')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Review & submit' }));
     expect(path()).toBe('/insurance/new/review');
     expect(
       screen.getByRole('heading', { level: 1, name: /Review/ }),
@@ -617,6 +584,14 @@ describe('InsurancePage on phones', () => {
       within(tree).getByText('Blue Mountain · $10 × 2 hours × 2 students'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('review-total')).toHaveTextContent('$50');
+    await waitFor(() =>
+      expect(within(tree).getAllByTestId('not-covered')).toHaveLength(2),
+    );
+    expect(
+      within(tree)
+        .getAllByTestId('waiver-tag')
+        .map((tag) => tag.textContent),
+    ).toEqual(Array(7).fill('Waiting for waiver'));
 
     await user.click(screen.getByRole('button', { name: 'Submit · $50 due' }));
     await waitFor(() => expect(path()).toBe('/insurance'));
@@ -628,10 +603,7 @@ describe('InsurancePage on phones', () => {
           lessonDate: '2026-12-26',
           durationHours: 2,
           locationId: 'l2',
-          students: [
-            { name: 'Anna', waiverConfirmed: true },
-            { name: 'Ben', waiverConfirmed: true },
-          ],
+          students: [{ name: 'Anna' }, { name: 'Ben' }],
         },
         {
           lessonDate: '2026-12-27',
@@ -639,7 +611,6 @@ describe('InsurancePage on phones', () => {
           locationOther: 'Glen Eden',
           students: ['Chris', 'Leo', 'Mia', 'Noah', 'Olivia'].map((name) => ({
             name,
-            waiverConfirmed: true,
           })),
         },
       ],
@@ -657,6 +628,9 @@ describe('InsurancePage on phones', () => {
     expect(within(first).getByText('New')).toBeInTheDocument();
     expect(within(first).getAllByTestId('tree-lesson')).toHaveLength(2);
     expect(within(first).getAllByTestId('tree-student')).toHaveLength(7);
+    expect(within(first).getByTestId('entry-missing')).toHaveTextContent(
+      'Waivers missing: 7',
+    );
     expect(screen.getByRole('status')).toHaveTextContent(
       'Submitted INS-20261018-0012',
     );
@@ -691,7 +665,7 @@ describe('InsurancePage on phones', () => {
     await user.click(screen.getByRole('button', { name: '继续编辑' }));
     expect(path()).toBe('/insurance/new');
     expect(
-      screen.getByRole('textbox', { name: '第 1 节第 1 名学员姓名' }),
+      screen.getByRole('combobox', { name: '第 1 节第 1 名学员姓名' }),
     ).toHaveValue('Anna');
   });
 
@@ -710,7 +684,7 @@ describe('InsurancePage on phones', () => {
     await renderPage({ route: '/insurance/new' });
     expect(cards()).toHaveLength(1);
     expect(
-      screen.getByRole('textbox', { name: 'Lesson 1 student 1 name' }),
+      screen.getByRole('combobox', { name: 'Lesson 1 student 1 name' }),
     ).toHaveValue('Anna');
     expect(screen.getByLabelText('Date')).toHaveValue('2026-12-26');
   });
@@ -750,10 +724,10 @@ describe('InsurancePage on phones', () => {
     await addLesson(user, { date: '2026-12-26' });
     await user.click(screen.getByRole('button', { name: '+ Add student' }));
     expect(
-      screen.getByRole('textbox', { name: 'Lesson 1 student 1 name' }),
+      screen.getByRole('combobox', { name: 'Lesson 1 student 1 name' }),
     ).toHaveFocus();
     expect(screen.getByTestId('dock')).toHaveClass('hidden');
-    await user.click(waiverBox(1, 1));
+    await user.click(screen.getByRole('button', { name: '2 hours' }));
     await waitFor(() =>
       expect(screen.getByTestId('dock')).not.toHaveClass('hidden'),
     );
@@ -784,14 +758,6 @@ describe('InsurancePage on desktop', () => {
       { ...LESSON_2, area: '其他', students: LESSON_2.students },
       false,
     );
-    await user.click(
-      within(dialog).getByRole('button', { name: '核对并提交' }),
-    );
-    expect(within(dialog).getByTestId('error-box')).toHaveTextContent(
-      '第 2 节：学员 Leo 未确认 waiver',
-    );
-    await waitFor(() => expect(waiverBox(2, 2, false)).toHaveFocus());
-    await user.click(waiverBox(2, 2, false));
     await user.click(
       within(dialog).getByRole('button', { name: '核对并提交' }),
     );
@@ -953,7 +919,7 @@ describe('InsurancePage draft editing', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole('textbox', { name: 'Lesson 1 student 1 name' }),
+        screen.getByRole('combobox', { name: 'Lesson 1 student 1 name' }),
       ).toHaveFocus(),
     );
     await user.click(
@@ -981,9 +947,8 @@ describe('InsurancePage draft editing', () => {
       '2026-12-27',
     );
     expect(
-      screen.getByRole('textbox', { name: 'Lesson 2 student 2 name' }),
+      screen.getByRole('combobox', { name: 'Lesson 2 student 2 name' }),
     ).toHaveValue('Ben');
-    expect(waiverBox(2, 2)).toBeChecked();
     expect(
       within(cards()[1]!).getByLabelText('Ski area (optional)'),
     ).toHaveValue('l2');
@@ -1005,7 +970,7 @@ describe('InsurancePage draft editing', () => {
       screen.getByRole('button', { name: 'Remove lesson 1 student 1' }),
     );
     expect(
-      screen.getByRole('textbox', { name: 'Lesson 1 student 1 name' }),
+      screen.getByRole('combobox', { name: 'Lesson 1 student 1 name' }),
     ).toHaveValue('B');
     await user.click(
       within(cards()[0]!).getByRole('button', { name: 'Remove' }),
@@ -1029,18 +994,22 @@ describe('InsurancePage draft editing', () => {
     ).toBeDisabled();
   });
 
-  it('copies each personal waiver link once per request with a toast', async () => {
+  it('offers the personal waiver link at the top and for each waiting student', async () => {
     serve();
     const { user } = await renderPage({ route: '/insurance/new' });
     await addLesson(user, { students: [['A', true]] });
-    await addLesson(user, { students: [['B', true]] });
+    await addLesson(user, { students: [['Riley Student', true]] });
+    await waitFor(() =>
+      expect(screen.getAllByTestId('waiver-help')).toHaveLength(1),
+    );
     expect(
       screen.getAllByRole('button', { name: 'Copy the Chinese waiver link' }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     const zh = `https://sign.ssnow.club/w/waiver?lang=zh&i=${MOCK_WAIVER_CODE}`;
-    const copyZh = screen.getByRole('button', {
-      name: 'Copy the Chinese waiver link',
-    });
+    const copyZh = within(screen.getByTestId('waiver-help')).getByRole(
+      'button',
+      { name: 'Copy the Chinese waiver link' },
+    );
     await waitFor(() => expect(copyZh).toBeEnabled());
     await user.click(copyZh);
     expect(await navigator.clipboard.readText()).toBe(zh);
@@ -1048,7 +1017,9 @@ describe('InsurancePage draft editing', () => {
       `Copied the Chinese waiver link: ${zh}`,
     );
     await user.click(
-      screen.getByRole('button', { name: 'Copy the English waiver link' }),
+      screen.getAllByRole('button', {
+        name: 'Copy the English waiver link',
+      })[0]!,
     );
     expect(await navigator.clipboard.readText()).toBe(
       `https://sign.ssnow.club/w/waiver?lang=en&i=${MOCK_WAIVER_CODE}`,
@@ -1064,9 +1035,9 @@ describe('InsurancePage draft editing', () => {
     );
     const { user } = await renderPage({ route: '/insurance/new' });
     await addLesson(user, { students: [['A', true]] });
-    const copyEn = screen.getByRole('button', {
+    const copyEn = screen.getAllByRole('button', {
       name: 'Copy the English waiver link',
-    });
+    })[0]!;
     await waitFor(() => expect(copyEn).toBeEnabled());
     await user.click(copyEn);
     expect(await navigator.clipboard.readText()).toBe(
@@ -1074,7 +1045,7 @@ describe('InsurancePage draft editing', () => {
     );
   });
 
-  it('shows the server validation errors on the review screen', async () => {
+  it('keeps the draft and explains when the API is still the old one', async () => {
     serve();
     server.use(
       http.post(
@@ -1082,8 +1053,9 @@ describe('InsurancePage draft editing', () => {
         () =>
           HttpResponse.json(
             {
-              code: 'waiver_unconfirmed',
-              indexes: [{ lessonIndex: 0, studentIndex: 0 }],
+              statusCode: 400,
+              message: ['waiverConfirmed must be a boolean value'],
+              error: 'Bad Request',
             },
             { status: 400 },
           ),
@@ -1095,8 +1067,9 @@ describe('InsurancePage draft editing', () => {
     await user.click(screen.getByRole('button', { name: 'Review & submit' }));
     await user.click(screen.getByRole('button', { name: 'Submit · $10 due' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Lesson 1: Anna hasn't confirmed the waiver",
+      'Lesson insurance is being updated. Your draft is saved; try again in a few minutes.',
     );
+    expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
     expect(path()).toBe('/insurance/new/review');
   });
 

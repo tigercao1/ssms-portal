@@ -20,6 +20,9 @@ import type { LessonPrice } from './money';
 import { fill } from './money';
 import type { Locale } from '@/i18n/core/types';
 import { useWaiverUrls } from '@/features/documents/lookups/waiverLink';
+import { StudentRow } from './StudentRow';
+import type { DraftLessonStatus } from './types';
+import { NotCoveredNote } from './WaiverTag';
 
 type Update = (recipe: (draft: InsuranceDraft) => InsuranceDraft) => void;
 
@@ -93,6 +96,7 @@ export function DraftEditor({
   issues,
   priced,
   seasonPass,
+  statuses,
   onToast,
 }: {
   draft: InsuranceDraft;
@@ -100,6 +104,7 @@ export function DraftEditor({
   issues: DraftIssue[];
   priced: LessonPrice[];
   seasonPass: boolean;
+  statuses?: DraftLessonStatus[];
   onToast: (message: string) => void;
 }) {
   const f = useInsuranceText();
@@ -135,7 +140,7 @@ export function DraftEditor({
     return (
       Boolean(l.lessonDate) &&
       l.students.length > 0 &&
-      l.students.every((st) => st.name.trim() && st.waiverConfirmed)
+      l.students.every((st) => st.name.trim())
     );
   }
 
@@ -198,9 +203,11 @@ export function DraftEditor({
             price={priced[i]!}
             seasonPass={seasonPass}
             issues={shown.filter((x) => x.lessonId === lesson.id)}
+            status={statuses?.[i]}
             canDuplicate={!full}
             update={update}
             onDuplicate={() => duplicate(lesson)}
+            onToast={onToast}
           />
         ))}
       </ol>
@@ -274,18 +281,22 @@ function LessonEditor({
   price,
   seasonPass,
   issues,
+  status,
   canDuplicate,
   update,
   onDuplicate,
+  onToast,
 }: {
   lesson: DraftLesson;
   index: number;
   price: LessonPrice;
   seasonPass: boolean;
   issues: DraftIssue[];
+  status: DraftLessonStatus | undefined;
   canDuplicate: boolean;
   update: Update;
   onDuplicate: () => void;
+  onToast: (message: string) => void;
 }) {
   const f = useInsuranceText();
   const s = f.s;
@@ -504,86 +515,31 @@ function LessonEditor({
               <p className="my-1.5 text-[13px] text-slate">{s.noStudentsYet}</p>
             ) : (
               <ul>
-                {lesson.students.map((st, j) => {
-                  const mine = issues.filter((x) => x.studentId === st.id);
-                  const bad = mine.length > 0;
-                  const m = j + 1;
-                  return (
-                    <li
-                      key={st.id}
-                      data-student-row={st.id}
-                      data-testid="student"
-                      className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-grey/40 py-2.5"
-                    >
-                      <Input
-                        data-field="name"
-                        data-student={st.id}
-                        aria-label={fill(s.studentName, { lesson: n, n: m })}
-                        aria-invalid={mine.some((x) => x.field === 'name')}
-                        placeholder={s.studentNamePlaceholder}
-                        autoComplete="off"
-                        maxLength={200}
-                        value={st.name}
-                        onChange={(e) =>
-                          patchStudent(st.id, { name: e.target.value })
-                        }
-                        className="min-w-0 flex-[1_1_11rem]"
-                      />
-                      <label
-                        className={cn(
-                          'inline-flex h-10 cursor-pointer select-none items-center gap-2 rounded-md pl-2 pr-3 text-sm',
-                          mine.some((x) => x.field === 'waiver')
-                            ? 'bg-red-tint font-semibold text-red'
-                            : 'bg-sunken',
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          data-field="waiver"
-                          data-student={st.id}
-                          className="h-5 w-5 accent-[var(--status-approved)]"
-                          checked={st.waiverConfirmed}
-                          aria-label={fill(s.waiverFor, { lesson: n, n: m })}
-                          onChange={(e) =>
-                            patchStudent(st.id, {
-                              waiverConfirmed: e.target.checked,
-                            })
-                          }
-                        />
-                        <span aria-hidden>{s.waiverSigned}</span>
-                      </label>
-                      <button
-                        type="button"
-                        aria-label={fill(s.removeStudent, { lesson: n, n: m })}
-                        title={fill(s.removeStudent, { lesson: n, n: m })}
-                        onClick={() =>
-                          patch({
-                            students: lesson.students.filter(
-                              (x) => x.id !== st.id,
-                            ),
-                          })
-                        }
-                        className="ml-auto grid h-10 w-10 flex-none place-items-center rounded-md border border-grey/60 text-xl leading-none text-slate hover:border-red hover:text-red"
-                      >
-                        ×
-                      </button>
-                      {bad && (
-                        <div className="basis-full" data-testid="student-error">
-                          {mine.map((x, k) => (
-                            <p
-                              key={k}
-                              className="text-[13px] font-semibold text-red"
-                            >
-                              {x.message}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
+                {lesson.students.map((st, j) => (
+                  <StudentRow
+                    key={st.id}
+                    student={st}
+                    lessonNo={n}
+                    studentNo={j + 1}
+                    lessonDate={lesson.lessonDate}
+                    status={status?.students[j]}
+                    issues={issues.filter((x) => x.studentId === st.id)}
+                    onChange={(change) => patchStudent(st.id, change)}
+                    onRemove={() =>
+                      patch({
+                        students: lesson.students.filter((x) => x.id !== st.id),
+                      })
+                    }
+                    onToast={onToast}
+                  />
+                ))}
               </ul>
             )}
+            {status &&
+              !status.waiversComplete &&
+              lesson.students.length > 0 && (
+                <NotCoveredNote className="my-1.5" />
+              )}
             <Button
               type="button"
               variant="secondary"

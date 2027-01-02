@@ -8,7 +8,11 @@ import type {
   InsuranceRecord,
   InsuranceRequest,
   MyInsurance,
+  DraftStudentStatus,
+  InsuranceStudent,
   RequestLessonBody,
+  RequestStudentBody,
+  StudentOption,
   SubmitRequestBody,
 } from './types';
 
@@ -51,6 +55,8 @@ export function insuranceRecord(
       { name: 'Wei Zhang', waiverConfirmed: true },
       { name: 'Amy Li', waiverConfirmed: true },
     ],
+    waiversComplete: true,
+    missingWaivers: 0,
     studentCount: 2,
     listCents: 4000,
     amountCents: 4000,
@@ -88,10 +94,19 @@ function locationName(id: string | undefined) {
   return LOCATIONS.find((l) => l.id === id)?.name ?? null;
 }
 
+export type FixtureLesson = Omit<RequestLessonBody, 'students'> & {
+  students: (InsuranceStudent | RequestStudentBody)[];
+};
+
+const covers = (st: InsuranceStudent) =>
+  st.waiver === undefined
+    ? st.waiverConfirmed === true
+    : st.waiver === 'signed' || st.waiver === 'confirmed_by_instructor';
+
 function lessonRecord(
   requestId: string,
   index: number,
-  body: RequestLessonBody,
+  body: FixtureLesson,
   price: { listCents: number; amountCents: number },
   paymentStatus: InsurancePaymentStatus,
   covered: 'season_pass' | null,
@@ -109,6 +124,8 @@ function lessonRecord(
     locationName: locationName(body.locationId),
     locationOther: body.locationOther ?? null,
     students: body.students,
+    waiversComplete: body.students.every(covers),
+    missingWaivers: body.students.filter((st) => !covers(st)).length,
     studentCount: body.students.length,
     listCents: price.listCents,
     amountCents: price.amountCents,
@@ -146,7 +163,7 @@ export function buildRequest(
     seasonPass?: boolean;
     seasonKey?: string;
   },
-  lessons: RequestLessonBody[],
+  lessons: FixtureLesson[],
 ): InsuranceRequest {
   const priced = priceLessons(
     lessons.map((l) => ({
@@ -182,8 +199,16 @@ export function buildRequest(
   };
 }
 
-const signed = (names: string[]) =>
-  names.map((name) => ({ name, waiverConfirmed: true }));
+const signed = (names: string[]): InsuranceStudent[] =>
+  names.map((name) => ({
+    id: null,
+    name,
+    waiverConfirmed: true,
+    waiver: 'confirmed_by_instructor',
+    signedAt: null,
+    ref: null,
+    match: 'legacy',
+  }));
 const FAMILY = ['Kevin Xu', 'Amy Xu', 'Daniel Wu', 'Sophie Wu'];
 const GROUP = ['Emma Liu', 'Jason Wang', 'Chloe Zhang', 'Ryan Chen'];
 
@@ -258,6 +283,84 @@ export interface InsuranceMockState {
   posts: SubmitRequestBody[];
   byKey: Record<string, InsuranceRequest>;
   nextNo: number;
+  students: StudentOption[];
+  statusPosts: unknown[];
+  checks: { email: string; name: string; date?: string }[];
+  picks: { recordId: string; studentId: string; ref: string }[];
+}
+
+export const MOCK_STUDENTS: StudentOption[] = [
+  {
+    ref: 'ref-riley',
+    name: 'Riley Student',
+    waiver: 'signed',
+    signedAt: '2026-12-31T15:00:00Z',
+  },
+  {
+    ref: 'ref-april',
+    name: 'April Example',
+    waiver: 'needs_resign',
+    signedAt: '2026-03-01T15:00:00Z',
+  },
+  {
+    ref: 'ref-sam-a',
+    name: 'Sam Twin',
+    waiver: 'signed',
+    signedAt: '2026-11-02T15:00:00Z',
+  },
+  { ref: 'ref-sam-b', name: 'Sam Twin', waiver: 'waiting', signedAt: null },
+];
+
+export const CASEY_EMAIL = 'casey.family@example.test';
+const CASEY: StudentOption = {
+  ref: 'ref-casey',
+  name: 'Casey Demo',
+  waiver: 'signed',
+  signedAt: '2026-11-30T15:00:00Z',
+};
+
+const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export function resolveStudent(
+  state: Pick<InsuranceMockState, 'students'>,
+  student: RequestStudentBody,
+): DraftStudentStatus {
+  const picked = student.ref
+    ? state.students.find((o) => o.ref === student.ref)
+    : undefined;
+  const named = state.students.filter((o) => key(o.name) === key(student.name));
+  const person = picked ?? (named.length === 1 ? named[0] : undefined);
+  return {
+    name: student.name.trim(),
+    ref: person?.ref ?? null,
+    match: picked
+      ? 'picked'
+      : named.length === 1
+        ? 'name'
+        : named.length > 1
+          ? 'ambiguous'
+          : 'none',
+    waiver: person?.waiver ?? 'waiting',
+    signedAt: person?.signedAt ?? null,
+  };
+}
+
+function storedStudent(
+  state: Pick<InsuranceMockState, 'students'>,
+  student: RequestStudentBody,
+  id: string,
+): InsuranceStudent {
+  const status = resolveStudent(state, student);
+  return {
+    id,
+    name: status.name,
+    waiverConfirmed:
+      status.waiver === 'signed' || status.waiver === 'confirmed_by_instructor',
+    waiver: status.waiver,
+    signedAt: status.signedAt,
+    ref: status.ref,
+    match: status.match,
+  };
 }
 
 export function createInsuranceState(
@@ -271,6 +374,10 @@ export function createInsuranceState(
     posts: [],
     byKey: {},
     nextNo: 12,
+    students: structuredClone(MOCK_STUDENTS),
+    statusPosts: [],
+    checks: [],
+    picks: [],
   };
 }
 
@@ -312,16 +419,6 @@ export function insuranceHandlers(state: InsuranceMockState) {
           { code: 'too_many_lessons', maxLessons: 10 },
           { status: 400 },
         );
-      const unconfirmed = body.lessons.flatMap((l, lessonIndex) =>
-        l.students.flatMap((s, studentIndex) =>
-          s.waiverConfirmed ? [] : [{ lessonIndex, studentIndex }],
-        ),
-      );
-      if (unconfirmed.length > 0)
-        return HttpResponse.json(
-          { code: 'waiver_unconfirmed', indexes: unconfirmed },
-          { status: 400 },
-        );
       const conflict = body.lessons.findIndex(
         (l) => l.locationId && l.locationOther,
       );
@@ -359,7 +456,12 @@ export function insuranceHandlers(state: InsuranceMockState) {
           seasonPass: d.coverage === 'season_pass',
           seasonKey,
         },
-        body.lessons,
+        body.lessons.map((l, i) => ({
+          ...l,
+          students: l.students.map((st, j) =>
+            storedStudent(state, st, `st-${no}-${i + 1}-${j + 1}`),
+          ),
+        })),
       );
       state.byKey[body.idempotencyKey] = created;
       d.requests = [created, ...d.requests];
@@ -370,6 +472,85 @@ export function insuranceHandlers(state: InsuranceMockState) {
       }
       return HttpResponse.json(created, { status: 201 });
     }),
+    http.get(`${API}/me/insurance/students`, ({ request }) => {
+      const q = key(new URL(request.url).searchParams.get('q') ?? '');
+      return HttpResponse.json(
+        state.students.filter((o) => key(o.name).includes(q)),
+      );
+    }),
+    http.post(`${API}/me/insurance/waiver-status`, async ({ request }) => {
+      const body = (await request.json()) as {
+        lessons: { students: RequestStudentBody[] }[];
+      };
+      state.statusPosts.push(body);
+      return HttpResponse.json(
+        body.lessons.map((l) => {
+          const students = l.students.map((st) => resolveStudent(state, st));
+          return {
+            waiversComplete: students.every(
+              (st) =>
+                st.waiver === 'signed' ||
+                st.waiver === 'confirmed_by_instructor',
+            ),
+            students,
+          };
+        }),
+      );
+    }),
+    http.post(`${API}/me/insurance/waiver-check`, async ({ request }) => {
+      const body = (await request.json()) as {
+        email: string;
+        name: string;
+        date?: string;
+      };
+      state.checks.push(body);
+      if (body.email === 'limited@example.test')
+        return HttpResponse.json(
+          { code: 'waiver_check_limited' },
+          { status: 429 },
+        );
+      if (body.email === CASEY_EMAIL && key(body.name) === key(CASEY.name)) {
+        if (!state.students.some((o) => o.ref === CASEY.ref))
+          state.students.push(CASEY);
+        return HttpResponse.json({ matched: true, student: CASEY });
+      }
+      return HttpResponse.json({ matched: false, student: null });
+    }),
+    http.post(
+      `${API}/me/insurance/records/:recordId/students/:studentId/pick`,
+      async ({ request, params }) => {
+        const { ref } = (await request.json()) as { ref: string };
+        const recordId = String(params.recordId);
+        const studentId = String(params.studentId);
+        state.picks.push({ recordId, studentId, ref });
+        const person = state.students.find((o) => o.ref === ref);
+        const record = state.data.requests
+          .flatMap((r) => r.lessons)
+          .find((l) => l.id === recordId);
+        if (!person || !record)
+          return HttpResponse.json(
+            { code: 'unknown_student' },
+            { status: 400 },
+          );
+        record.students = record.students.map((st) =>
+          st.id === studentId
+            ? {
+                ...st,
+                ref,
+                match: 'picked',
+                waiver: person.waiver,
+                signedAt: person.signedAt,
+                waiverConfirmed: person.waiver === 'signed',
+              }
+            : st,
+        );
+        record.missingWaivers = record.students.filter(
+          (st) => !covers(st),
+        ).length;
+        record.waiversComplete = record.missingWaivers === 0;
+        return HttpResponse.json(record);
+      },
+    ),
   ];
 }
 

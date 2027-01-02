@@ -2,10 +2,21 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Card } from '@/components';
 import { formatDate } from '@/lib/date';
 import { cn } from '@/lib/cn';
-import { LessonTree, treeLessonOf, useInsuranceText } from './LessonTree';
+import {
+  LessonTree,
+  treeLessonOf,
+  useInsuranceText,
+  type TreeLesson,
+} from './LessonTree';
 import { RecordStatusCell, RequestStatusPill } from './RecordStatus';
 import { dollars, fill } from './money';
-import type { InsuranceRecord, InsuranceRequest } from './types';
+import { PickStudent } from './StudentPicker';
+import type {
+  InsuranceRecord,
+  InsuranceRequest,
+  InsuranceStudent,
+} from './types';
+import { coversLesson } from './WaiverTag';
 
 const PAYMENT_EMAIL = 'payment@ssnow.club';
 
@@ -47,13 +58,17 @@ export function RequestList({
   records,
   highlightId,
   canCreate,
+  canPick = false,
   onNew,
+  onToast,
 }: {
   requests: InsuranceRequest[];
   records: InsuranceRecord[];
   highlightId: string | null;
   canCreate: boolean;
+  canPick?: boolean;
   onNew: () => void;
+  onToast?: (message: string) => void;
 }) {
   const f = useInsuranceText();
   const s = f.s;
@@ -96,6 +111,8 @@ export function RequestList({
               key={e.id}
               entry={e}
               highlighted={e.id === highlightId}
+              canPick={canPick}
+              onToast={onToast}
             />
           ))}
         </ul>
@@ -119,12 +136,33 @@ export function RequestList({
   );
 }
 
+function pickAction(onToast?: (message: string) => void) {
+  return (lesson: TreeLesson, student: InsuranceStudent) =>
+    lesson.recordId &&
+    !lesson.voided &&
+    student.id &&
+    student.waiver &&
+    !coversLesson(student.waiver) ? (
+      <PickStudent
+        recordId={lesson.recordId}
+        studentId={student.id}
+        name={student.name}
+        lessonDate={lesson.lessonDate}
+        onDone={onToast}
+      />
+    ) : null;
+}
+
 function EntryCard({
   entry,
   highlighted,
+  canPick,
+  onToast,
 }: {
   entry: Entry;
   highlighted: boolean;
+  canPick: boolean;
+  onToast?: (message: string) => void;
 }) {
   const f = useInsuranceText();
   const s = f.s;
@@ -176,6 +214,9 @@ function EntryCard({
     status = <RecordStatusCell record={r} />;
   }
   const expandable = lessons.length > 0;
+  const missing = voided
+    ? 0
+    : lessons.reduce((n, l) => n + (l.missingWaivers ?? 0), 0);
 
   const head = (
     <>
@@ -215,6 +256,14 @@ function EntryCard({
           {dollars(amount)}
         </span>
         {status}
+        {missing > 0 && (
+          <span
+            data-testid="entry-missing"
+            className="rounded-md bg-status-pending/15 px-1.5 py-0.5 text-[11.5px] font-semibold text-ink"
+          >
+            {fill(s.missingWaivers, { n: missing })}
+          </span>
+        )}
       </span>
     </>
   );
@@ -248,7 +297,10 @@ function EntryCard({
           id={bodyId}
           className="border-t border-grey/40 bg-sunken/40 px-3.5 pb-3 pt-3.5"
         >
-          <LessonTree lessons={lessons.map(treeLessonOf)} />
+          <LessonTree
+            lessons={lessons.map(treeLessonOf)}
+            studentAction={canPick ? pickAction(onToast) : undefined}
+          />
         </div>
       )}
     </li>
