@@ -60,6 +60,7 @@ export function StudentRow({
   const keys = useSuggestionKeys(options, showList, choose, () =>
     setOpen(false),
   );
+  const check = useWaiverCheck();
   const shown =
     !showList && status && status.name === student.name.trim() ? status : null;
   const needsHelp =
@@ -127,6 +128,7 @@ export function StudentRow({
       )}
       {needsHelp && (
         <WaiverHelp
+          check={check}
           name={student.name.trim()}
           lessonDate={lessonDate}
           showEmailCheck={shown.waiver === 'waiting'}
@@ -151,12 +153,14 @@ export function StudentRow({
 }
 
 function WaiverHelp({
+  check,
   name,
   lessonDate,
   showEmailCheck,
   onFound,
   onToast,
 }: {
+  check: ReturnType<typeof useWaiverCheck>;
   name: string;
   lessonDate: string;
   showEmailCheck: boolean;
@@ -165,7 +169,6 @@ function WaiverHelp({
 }) {
   const s = useInsuranceText().s;
   const urls = useWaiverUrls();
-  const check = useWaiverCheck();
   const [email, setEmail] = useState('');
   const [notFound, setNotFound] = useState(false);
   const emailId = useId();

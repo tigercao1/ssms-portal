@@ -244,6 +244,58 @@ describe('lesson insurance waivers in the form', () => {
     ]);
   });
 
+  it('keeps the student found by email when an own student has the same name', async () => {
+    serve();
+    state.students.push({
+      ref: 'ref-casey-class',
+      name: 'Casey Demo',
+      waiver: 'waiting',
+      signedAt: null,
+    });
+    let answer: (() => void) | undefined;
+    server.use(
+      http.post(`${API}/me/insurance/waiver-check`, async () => {
+        state.students.push({
+          ref: 'ref-casey',
+          name: 'Casey Demo',
+          waiver: 'signed',
+          signedAt: '2026-11-30T15:00:00Z',
+        });
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({
+          matched: true,
+          student: state.students[state.students.length - 1],
+        });
+      }),
+    );
+    const user = await renderPage();
+    const input = await lessonWithStudent(user, 'Casey Demo');
+    fireEvent.blur(input);
+    const help = await screen.findByTestId('waiver-help');
+    await user.type(
+      within(help).getByLabelText('Email used on the waiver for Casey Demo'),
+      CASEY_EMAIL,
+    );
+    await user.click(within(help).getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(answer).toBeDefined());
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(within(row()).getByTestId('waiver-tag')).toHaveTextContent(
+        'Pick which student',
+      ),
+    );
+    answer!();
+    await waitFor(() =>
+      expect(within(row()).getByTestId('waiver-tag')).toHaveTextContent(
+        'Signed Nov 30, 2026',
+      ),
+    );
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY)!) as {
+      lessons: { students: { ref: string }[] }[];
+    };
+    expect(draft.lessons[0]!.students[0]!.ref).toBe('ref-casey');
+  });
+
   it('says when there were too many email checks', async () => {
     serve();
     const user = await renderPage();
